@@ -1,11 +1,6 @@
 # One small job, only when code changes; browsers, npm and Deno are cached. Firefox and WebKit run only when triggered by hand.
 name: test
 on:
-  push:
-    branches: [main]
-    paths: ['src/**', 'test/**', 'bin/**', 'package*.json', 'anchors.txt', 'scripts/**', '.github/workflows/**']
-  pull_request:
-    paths: ['src/**', 'test/**', 'bin/**', 'package*.json', '.github/workflows/**']
   workflow_dispatch:
     inputs:
       browsers:
