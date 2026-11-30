@@ -2,9 +2,7 @@
 # A maintainer's `accepted` label adds the working, new lines to anchors.txt (releases ship those that answer).
 name: anchors
 on:
-  issues:
-    types: [opened, edited, labeled]
-
+  workflow_dispatch: {}
 permissions: { contents: write, issues: write }
 concurrency: { group: anchors }
 
