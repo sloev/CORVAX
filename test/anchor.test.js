@@ -160,3 +160,38 @@ test('local node: apps on this device find the node by themselves and use it (no
   assert.deepEqual(await got, [a.address, { hi: 'local' }])
   assert.equal(a.anchors().includes('127.0.0.1'), false, 'the local entry is never shared')
 })
+
+test('post boxes (cx_hold): kept for an offline recipient until acked or exp, persisted through a restart', async t => {
+  const a = await node({ anchor: 'force' })
+  t.after(() => a.close())
+  const { identity, sign } = await import('../src/crypto.js')
+  const { Inboxes } = await import('../src/inbox.js')
+  const me = await identity()
+  const listen = async after => { const ts = Date.now(); return rpc(a, 'cx_listen', { k: me.pub, ts, sig: await sign(me, utf8(`cx-listen:${ts}`)), after, w: 1 }) }
+
+  const msg = random(300)
+  assert.deepEqual((await rpc(a, 'cx_hold', { to: me.pub, msg, exp: Date.now() + 86400e3 })).r.held, 1)
+  assert.deepEqual((await rpc(a, 'cx_hold', { to: me.pub, msg, exp: Date.now() + 86400e3 })).r.held, 1, 'a repeat is a no-op')
+  assert.equal((await rpc(a, 'cx_hold', { to: me.pub, msg: random(10), exp: Date.now() + 30 * 86400e3 })).e?.[0], 203, 'exp beyond 7 days refused')
+  await rpc(a, 'cx_send', { to: me.pub, msg: random(50) })
+  let r = await listen(0)
+  assert.equal(r.r.msgs.length, 2, 'held and inbox messages come out together')
+  assert.deepEqual(r.r.msgs[0].msg, msg, 'the held one first (older)')
+  r = await listen(r.r.msgs[0].seq)
+  assert.equal(r.r.msgs.length, 1, 'ack deletes the held message')
+
+  // persistence hooks (the Worker keeps held messages in SQLite)
+  const rows = new Map()
+  const persist = { add: (k, h, seq, exp, m) => rows.set(k + h, { k, h, seq, exp, msg: m }), drop: (k, upTo) => { for (const [id, x] of rows) if (x.k === k && x.seq <= upTo) rows.delete(id) }, expire: now => { for (const [id, x] of rows) if (x.exp <= now) rows.delete(id) } }
+  const box = new Inboxes({ persist })
+  await box.hold(me.pub, msg, Date.now() + 60e3)
+  await box.hold(me.pub, random(20), Date.now() + 5)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  box.sweep()
+  assert.equal(rows.size, 1, 'expired held messages are dropped')
+  const restarted = new Inboxes({ persist }); restarted.load([...rows.values()])
+  const got = await restarted.listen(me.pub, 0, null, 1)
+  assert.deepEqual(got.map(m => m.msg), [msg], 'a restarted anchor still has it')
+  await restarted.listen(me.pub, got[0].seq, AbortSignal.abort(), 1)
+  assert.equal(rows.size, 0, 'acked: deleted from storage too')
+})

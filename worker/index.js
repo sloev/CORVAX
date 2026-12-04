@@ -18,8 +18,8 @@ import og from '../assets/logo/corvax-256.png'
 const RELAY = 'https://relay.pkarr.org', CORS = { 'access-control-allow-origin': '*' }
 // WebSocket relaying is a last resort here: few, slow sessions and a small hourly budget.
 const RELAYING = { sessions: 4, kbps: 256, hourBytes: 200e6, socketsPerIp: 2, opensPerIpMinute: 6 }
-const POLLS_PER_IP = 64, BODY_MAX = 24576
-const COST = { put: 6, cx_tpub: 2, cx_send: 1, cx_tfind: 1, get: 1 }
+const POLLS_PER_IP = 64, BODY_MAX = 24576, BEACON_DAYS = 14
+const COST = { put: 6, cx_tpub: 2, cx_send: 1, cx_hold: 4, cx_tfind: 1, get: 1 }
 
 export default {
   async fetch (req, env) {
@@ -38,7 +38,7 @@ export default {
 export class Anchor extends DurableObject {
   constructor (ctx, env) {
     super(ctx, env)
-    Object.assign(this, { inboxes: new Inboxes(), store: new TopicStore(), book: new Book(), beacons: new Map(), buckets: new Map(), replays: new Map(), polls: new Map(), started: Date.now(), swept: 0 })
+    Object.assign(this, { inboxes: new Inboxes({ persist: this.heldStore(ctx) }), store: new TopicStore(), book: new Book(), beacons: new Map(), buckets: new Map(), replays: new Map(), polls: new Map(), started: Date.now(), swept: 0 })
     this.relayHost = { relayFor: true, bridges: new Map(), channels: new Map(), limits: RELAYING }
     this.sockets = new Map()                                     // ip -> { open, opens: [times] }
     this.ready = ctx.blockConcurrencyWhile(async () => {
@@ -50,7 +50,25 @@ export class Anchor extends DurableObject {
       // Topic records outlive eviction: every accepted record (and tombstone) is kept in SQLite until it lapses.
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS topics (t TEXT, k TEXT, raw BLOB, exp INTEGER, PRIMARY KEY (t, k))')
       await this.store.load(ctx.storage.sql.exec('SELECT raw FROM topics').toArray().map(r => new Uint8Array(r.raw)))
+      // Held messages (cx_hold) outlive eviction too, until they are acknowledged or expire.
+      ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS held (k TEXT, h TEXT, seq INTEGER, exp INTEGER, msg BLOB, PRIMARY KEY (k, h))')
+      this.inboxes.load(ctx.storage.sql.exec('SELECT k, h, seq, exp, msg FROM held WHERE exp > ?', Date.now()).toArray()
+        .map(r => ({ ...r, msg: new Uint8Array(r.msg) })))
+      // Beacons too (14 days after their last put), so an address stays resolvable while its owner is offline.
+      ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS beacons (k TEXT PRIMARY KEY, raw BLOB, at INTEGER)')
+      ctx.storage.sql.exec('DELETE FROM beacons WHERE at < ?', Date.now() - BEACON_DAYS * 86400e3)
+      for (const r of ctx.storage.sql.exec('SELECT k, raw, at FROM beacons ORDER BY at').toArray()) {
+        const rec = unpack(unz32(r.k), new Uint8Array(r.raw))
+        if (rec) this.beacons.set(r.k, { ...rec, at: r.at })
+      }
     })
+  }
+  heldStore (ctx) {
+    return {
+      add: (k, h, seq, exp, msg) => { ctx.storage.sql.exec('INSERT OR IGNORE INTO held VALUES (?, ?, ?, ?, ?)', k, h, seq, exp, msg.slice().buffer) },
+      drop: (k, upTo) => { ctx.storage.sql.exec('DELETE FROM held WHERE k = ? AND seq <= ?', k, upTo) },
+      expire: now => { ctx.storage.sql.exec('DELETE FROM held WHERE exp <= ?', now) }
+    }
   }
   line (origin) { const u = new URL(origin); return formatLine({ key: this.key, host: u.hostname, port: +(u.port || 443), web: origin }) }
   listing (origin) { return [this.line(origin), ...this.book.shared('browser').split('\n').filter(Boolean)].join('\n') }
@@ -112,6 +130,11 @@ export class Anchor extends DurableObject {
       await this.inboxes.put(a.to, a.msg)
       return { queued: 1 }
     }
+    if (q === 'cx_hold') {
+      if (!(a.to instanceof Uint8Array) || a.to.length !== 32 || !(a.msg instanceof Uint8Array) || a.msg.length > MAX_MESSAGE || typeof a.exp !== 'number') throw [203, 'bad message']
+      if (!await this.inboxes.hold(a.to, a.msg, a.exp)) throw [202, 'post box full']
+      return { held: 1 }
+    }
     if (q === 'cx_listen') {
       if (!(a.k instanceof Uint8Array) || a.k.length !== 32 || typeof a.ts !== 'number' || Math.abs(Date.now() - a.ts) > 300e3) throw [203, 'bad listen']
       const after = typeof a.after === 'number' ? a.after : 0
@@ -167,10 +190,12 @@ export class Anchor extends DurableObject {
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO topics VALUES (?, ?, ?, ?)', hex(r.t), hex(r.k), raw.slice().buffer, r.exp)
   }
 
-  keep (rec) {
-    this.beacons.delete(z32(rec.pub))
-    this.beacons.set(z32(rec.pub), { ...rec, at: Date.now() })
-    if (this.beacons.size > 10000) this.beacons.delete(this.beacons.keys().next().value)
+  keep (rec, persist = true) {
+    const k = z32(rec.pub), at = Date.now()
+    this.beacons.delete(k)
+    this.beacons.set(k, { ...rec, at })
+    if (persist) this.ctx.storage.sql.exec('INSERT OR REPLACE INTO beacons VALUES (?, ?, ?)', k, pack(rec).slice().buffer, at)
+    if (this.beacons.size > 10000) { const old = this.beacons.keys().next().value; this.beacons.delete(old); this.ctx.storage.sql.exec('DELETE FROM beacons WHERE k = ?', old) }
     return rec
   }
 
