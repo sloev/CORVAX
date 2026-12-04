@@ -570,7 +570,7 @@ function landing () {
     h('h2', {}, 'Apps: a CORVAX node on your device'),
     h('p', {}, 'Runs a node in the background (tray icon or notification) and shows this app in a window. Other apps and browser tabs on the device use it automatically as their local node. Small: 1.6–7 MB.'),
     h('ul', { class: 'apps' }, APPS.map(([os, file, note]) => h('li', {}, h('a', { href: `${GET}/${file}` }, os), ' ', h('span', { class: 'mute small' }, note)))),
-    h('p', { class: 'small mute' }, 'Unsigned for now: on macOS right-click → Open the first time; on Windows choose “More info” → “Run anyway”. ', h('a', { href: DL }, 'All downloads'), ' · ', h('a', { href: 'https://github.com/sloev/corvax-native' }, 'source')),
+    h('p', { class: 'small mute' }, 'Unsigned for now: on macOS right-click → Open the first time; on Windows choose “More info” → “Run anyway”. ', h('a', { href: DL }, 'All downloads'), ' · ', h('a', { href: 'https://github.com/sloev/CORVAX/tree/main/apps' }, 'source')),
     h('h2', {}, 'Use with Trystero'),
     h('p', {}, 'Trystero rooms can signal over CORVAX instead of a relay server: members are found by CORVAX presence, and signals take the room’s own mesh when they can.'),
     code(`npm i @trystero-p2p/core @sloev/trystero-corvax
