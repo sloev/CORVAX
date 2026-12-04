@@ -8,6 +8,7 @@ import { hex, unhex, utf8, z32, concat } from '../src/bytes.js'
 import { seal } from '../src/message.js'
 import { makeBeacon, pack, signable } from '../src/record.js'
 import { parseLine, formatLine } from '../src/book.js'
+import { normalize, topicId, makeRecord } from '../src/topic.js'
 
 const seeds = ['00'.repeat(32), '01'.repeat(32), hex(Uint8Array.from({ length: 32 }, (_, i) => i * 7 + 3))]
 const ids = await Promise.all(seeds.map(s => identity(unhex(s))))
@@ -36,4 +37,11 @@ const b = await makeBeacon(ids[1], { n: 'esp32', c: [line], v: 2 }, 170000000000
 out.beacon = [{ seed: seeds[1], fields: [['n', 'esp32'], ['c', line], ['v', '2'], ['x', 'b64url(x_pub)']], seq: 1700000000000000,
   v: hex(b.v), sig: hex(b.sig), signable: hex(signable(b.seq, b.v)), packed: hex(pack(b)) }]
 out.anchor_line = [line, 'corvax-anchor:' + z32(ids[2].pub) + '@8.8.8.8:4799;q=93'].map(l => ({ line: l, parsed: parseLine(l), formatted: formatLine(parseLine(l)) }))
+// Topics (§6): names → ids (NFKC, trim, collapse spaces, lowercase), and a signed provider record.
+out.topic_id = ['chess', '  Goober   Swarm/Plaza ', 'Ｃｈｅｓｓ'].map(name => ({ name, normalized: normalize(name) }))
+for (const x of out.topic_id) x.id = hex(await topicId(x.name))
+const tid = await topicId('chess')
+const rec = await makeRecord(ids[1], tid, 1700000000000, 1700000600000)
+out.topic_record = [{ seed: seeds[1], t: hex(tid), seq: 1700000000000, exp: 1700000600000,
+  signed: hex(concat(utf8('cx-topic'), encode({ t: tid, k: ids[1].pub, seq: 1700000000000, exp: 1700000600000 }))), record: hex(rec) }]
 console.log(JSON.stringify(out, null, 1))
