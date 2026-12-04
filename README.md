@@ -1,5 +1,5 @@
 <p align="center"><img src="assets/logo/corvax-256.png" width="160" alt="CORVAX logo"></p>
-<p align="center"><a href="https://sloev.github.io/CORVAX/">Website &amp; docs</a> · <a href="https://corvax.sloev.workers.dev">Live anchor</a> · <a href="https://crates.io/crates/corvax">crates.io</a> · <a href="https://www.npmjs.com/package/@sloev/corvax">npm</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></p>
+<p align="center"><a href="https://corvax.sloev.workers.dev">Website, docs &amp; live app</a> · <a href="https://crates.io/crates/corvax">crates.io</a> · <a href="https://www.npmjs.com/package/@sloev/corvax">npm</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></p>
 
 # CORVAX
 
@@ -34,7 +34,7 @@ Node ≥ 22, Bun, Deno and bundlers:
 npm i @sloev/corvax   # then: import { Peer } from '@sloev/corvax'   (Deno: 'npm:@sloev/corvax')
 ```
 
-Every green push to `main` releases `0.1.N` (npm, plus a GitHub release with the bundle; the 10 newest are kept, `latest` tags the newest). `@sloev/corvax@0.1` follows them; pin with `@sloev/corvax@0.1.N`. The full JS reference is on every anchor's homepage under **DOX**.
+Every green push to `main` releases `0.1.N` (npm, plus a GitHub release with the bundle; the 10 newest are kept, `latest` tags the newest). `@sloev/corvax@0.1` follows them; pin with `@sloev/corvax@0.1.N`. The full docs, including the JS reference, are on every anchor's homepage under **DOCS** ([corvax.sloev.workers.dev/#docs](https://corvax.sloev.workers.dev/#docs)).
 
 ```js
 const me = await Peer.create()                 // bootstraps from known anchors
@@ -124,7 +124,7 @@ npx @sloev/corvax anchors           # print the anchor book
 
 Running a public anchor? [Add it](https://github.com/sloev/CORVAX/issues/new?template=add-anchor.yml) to [`anchors.txt`](anchors.txt): the issue checks it live, and every release ships the listed anchors that answer at release time (`node scripts/anchors.js check` checks the list by hand).
 
-- **Browsers** opening a node's `/` get the CORVAX app: **DOX** (an overview and the JS API reference; shown first, then the last view is remembered), **APP** (identity, peers, messages, topics, follows, updates) and **STATS** (this anchor and your node).
+- **Browsers** opening a node's `/` get the CORVAX website: a landing page, **DOCS** (all the documentation), **APP** (identity, peers, messages, topics, follows, updates) and **STATS** (this anchor and your node).
 - **`curl -s http://node:4799/`** gets the plain anchor list.
 - **Cloudflare Worker anchor:** `npx wrangler deploy` in this repo (HTTPS only: inboxes, post boxes for offline peers (`cx_hold`), topic storage, Beacons kept for 14 days and mirrored to Mainline via pkarr, and a rate-limited WebSocket relay as a last resort; no UDP, so no DHT routing or STUN). Optional fixed key: `wrangler secret put CORVAX_SEED` (64 hex chars). Check it with `node test/worker-check.js https://corvax.<account>.workers.dev`.
 - **HTTPS pages** need an anchor with an HTTPS origin: `cloudflared tunnel --url http://localhost:4799`, then `--web https://…`.

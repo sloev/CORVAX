@@ -1,4 +1,5 @@
-// CORVAX homepage app (served at /cx/app.js): DOX = overview + JS API reference (default), APP = a live peer in this tab, STATS = numbers.
+// CORVAX homepage app (served at /cx/app.js): the landing page (#), DOCS (#docs/<page>, loaded from /cx/docs.js), APP = a live
+// peer in this tab (#app), STATS = numbers (#stats).
 // Everything shown is real network state; nothing is mocked. State lives in localStorage ("corvax.*").
 const LOGO = 'data:image/png;base64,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'
 
@@ -33,7 +34,8 @@ const feed = []                                                                 
 const seen = new Map()                                                                      // address -> last time heard from
 const chans = new Map()                                                                     // address -> open DataChannel
 const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname)   // allow LAN anchors
-const ui = { view: store.get('corvax.view', 'dox'), tab: 'home', peer: null, chat: null, status: 'offline', found: null }
+const route = () => { const [v, page, at] = location.hash.slice(1).split('/'); return { view: ['docs', 'app', 'stats'].includes(v) ? v : 'home', page: page || 'overview', at } }
+const ui = { ...route(), tab: 'home', peer: null, chat: null, status: 'offline', found: null }
 let me
 const nameOf = a => a === me?.address ? 'You' : app.contacts[a]?.name || short(a)
 const ownTopic = a => `@${a}`
@@ -55,10 +57,28 @@ document.head.append(h('style', {}, `
 body{margin:0 auto;max-width:40rem;padding:1.25rem 1rem 4rem;font:16px/1.5 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 header{display:flex;align-items:center;gap:.9rem;margin-bottom:1.4rem}
 header img{width:80px;height:80px}
+header .home{flex:1;display:flex;align-items:center;gap:.9rem;min-width:0;text-decoration:none}
 header .wordmark{flex:1;height:34px;background:var(--fg);-webkit-mask:var(--wm) left center/contain no-repeat;mask:var(--wm) left center/contain no-repeat}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}
-.seg button{border:0;background:none;padding:.35rem .9rem;border-radius:999px;font-weight:600;color:var(--mute)}
-.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.seg a{padding:.35rem .9rem;border-radius:999px;font-weight:600;color:var(--mute);text-decoration:none}
+.seg a:hover{color:var(--fg)}.seg a[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+body.wide{max-width:66rem}
+.docs{display:grid;grid-template-columns:12.5rem minmax(0,1fr);gap:2.2rem}
+.docs aside{position:sticky;top:1rem;align-self:start;max-height:calc(100vh - 2rem);overflow:auto;font-size:.93rem}
+.docs aside a{display:block;padding:.28rem .6rem;border-radius:8px;color:var(--fg);text-decoration:none}
+.docs aside a:hover{background:var(--soft)}.docs aside a.on{background:var(--soft);color:var(--accent);font-weight:700}
+.docs aside .toc a{font-size:.84rem;padding-left:1.3rem;color:var(--mute)}
+.docs aside summary{display:none}
+.docs article h1{margin:.2rem 0 1rem;font-size:1.9rem}.docs article h2{margin-top:2.2rem;padding-top:.6rem;border-top:1px solid var(--line)}
+.docs article code{word-break:normal;overflow-wrap:anywhere;background:var(--soft);padding:.05rem .3rem;border-radius:5px}.docs article pre code{background:none;padding:0}
+.docs .table{overflow-x:auto}.docs table{border-collapse:collapse;margin:.8rem 0;font-size:.92rem}.docs th,.docs td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left;vertical-align:top}.docs th{background:var(--soft)}
+.docs blockquote{margin:.8rem 0;padding:.5rem .9rem;border-left:3px solid var(--accent);background:var(--soft);border-radius:0 8px 8px 0}
+.docs .pager{display:flex;justify-content:space-between;gap:1rem;margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem;margin:1.2rem 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:.9rem 1rem}.card b{display:block;margin-bottom:.2rem}.card span{color:var(--mute);font-size:.92rem}
+.cta{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.2rem 0}.cta a{text-decoration:none}
+@media (max-width:760px){.docs{grid-template-columns:minmax(0,1fr);gap:.8rem}.docs aside{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:.3rem}
+.docs aside summary{display:block;cursor:pointer;padding:.4rem .6rem;font-weight:700}.docs aside details:not([open]) .pages{display:none}}
 nav{display:flex;border-bottom:1px solid var(--line);margin:1rem 0}
 nav button{flex:1;border:0;background:none;padding:.6rem .1rem;font-size:.92rem;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap}
 nav button[aria-current=page]{color:var(--fg);border-color:var(--fg)}
@@ -97,12 +117,12 @@ a{color:var(--accent)}footer{margin:3rem 0 1.5rem;padding-top:1rem;border-top:1p
 .ref{margin:1.6rem 0;padding-top:1.6rem;border-top:1px solid var(--line)}.ref h4{margin:0 0 .6rem;font-weight:600}
 .ref h4 code{display:block;font-size:.88rem;word-break:normal;overflow-wrap:anywhere;white-space:pre-wrap}.ref p{margin:.4rem 0 .9rem;color:var(--mute)}
 .hl0{color:var(--mute);font-style:italic}.hl1{color:var(--str)}.hl2,.hl4{color:var(--kw)}.hl3{color:var(--num)}
-@media (max-width:480px){header{gap:.6rem}header img{width:64px;height:64px}header .wordmark{height:26px}.seg button{padding:.3rem .6rem;font-size:.85rem}}
+@media (max-width:480px){header{gap:.6rem}header .home{gap:.6rem}header img{width:64px;height:64px}header .wordmark{height:26px}.seg a{padding:.3rem .55rem;font-size:.85rem}}
 @media (max-width:360px){header .wordmark{visibility:hidden}nav button{font-size:.78rem;min-width:0;overflow:hidden;text-overflow:ellipsis}}
 `))
 const main = h('main')
 const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'View' })
-document.body.prepend(h('header', {}, h('img', { src: LOGO, alt: '' }), h('span', { class: 'wordmark', role: 'img', 'aria-label': 'CORVAX', style: `--wm:url(${WORDMARK})` }), seg), main,
+document.body.prepend(h('header', {}, h('a', { href: '#', class: 'home', 'aria-label': 'CORVAX home' }, h('img', { src: LOGO, alt: '' }), h('span', { class: 'wordmark', role: 'img', 'aria-label': 'CORVAX', style: `--wm:url(${WORDMARK})` })), seg), main,
   h('footer', {}, Object.entries(JSON.parse(node.links || '{}')).flatMap(([label, href], i) => [i ? ' · ' : '', h('a', { href }, label)])),
   h('div', { id: 'toast', role: 'status' }))
 anchors.hidden = true
@@ -121,8 +141,9 @@ function render () {
   queueMicrotask(() => {
     renderQueued = false
     const focus = document.activeElement?.dataset?.keep, value = focus && document.activeElement.value
-    seg.replaceChildren(...['dox', 'app', 'stats'].map(v => h('button', { 'aria-pressed': String(ui.view === v), onclick: () => { ui.view = v; store.set('corvax.view', v); render() } }, v.toUpperCase())))
-    main.replaceChildren(ui.view === 'dox' ? dox() : ui.view === 'stats' ? stats() : me ? appView() : start())
+    seg.replaceChildren(...['docs', 'app', 'stats'].map(v => h('a', { href: `#${v}`, 'aria-pressed': String(ui.view === v) }, v.toUpperCase())))
+    document.body.classList.toggle('wide', ui.view === 'docs')
+    main.replaceChildren(ui.view === 'home' ? landing() : ui.view === 'docs' ? docsView() : ui.view === 'stats' ? stats() : me ? appView() : start())
     if (focus) { const el = main.querySelector(`[data-keep="${focus}"]`); if (el) { el.value = value; el.focus() } }
   })
 }
@@ -531,13 +552,18 @@ const DIAGRAM = `<svg viewBox="0 0 320 128" role="img" aria-label="Peers find an
 <text x="160" y="122" font-size="9" opacity=".7">direct, or relayed by a peer</text></g></svg>`
 function diagram () { const f = h('figure', { class: 'diagram' }); f.innerHTML = DIAGRAM; return f }
 
-function dox () {
+function landing () {
   return h('article', {},
     live(),
     h('p', { class: 'lead' }, 'CORVAX lets people and programs find each other by a key or a topic and talk directly. No account, and no central server required.'),
     h('ul', {}, ['Your address is a key made in your browser. Nothing to sign up for.', 'Messages are end-to-end encrypted; connections are direct WebRTC, or relayed by another peer.', 'Anchors only introduce peers; they are ordinary peers anyone can run, never in the data path.', 'No anchor in reach? Connected peers do the same job for each other, and two peers can link by hand with two short codes.'].map(t => h('li', {}, t))),
     diagram(),
-    h('p', {}, h('button', { class: 'btn primary', onclick: () => { ui.view = 'app'; store.set('corvax.view', 'app'); render() } }, 'Try it'), ' or build with it.'),
+    h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: '#docs/start' }, 'Get started'), h('a', { class: 'btn', href: '#app' }, 'Try the live app'), h('a', { class: 'btn', href: '#docs' }, 'Read the docs')),
+    h('div', { class: 'cards' },
+      h('div', { class: 'card' }, h('b', {}, 'JavaScript'), h('span', {}, 'Browsers (no build step), Node ≥ 22, Bun and Deno. Zero runtime dependencies. '), h('a', { href: '#docs/api' }, 'API')),
+      h('div', { class: 'card' }, h('b', {}, 'Rust'), h('span', {}, 'The corvax crate: desktops, servers, ESP32. Same protocol, same test vectors. '), h('a', { href: '#docs/rust' }, 'Rust docs')),
+      h('div', { class: 'card' }, h('b', {}, 'Post boxes and topics'), h('span', {}, 'Sealed messages wait up to 7 days for peers that are offline; signed presence finds everyone in a topic. '), h('a', { href: '#docs/messaging' }, 'How')),
+      h('div', { class: 'card' }, h('b', {}, 'Run an anchor'), h('span', {}, 'npx @sloev/corvax node, or a Cloudflare Worker like this one. '), h('a', { href: '#docs/node' }, 'Run a node'))),
     h('h2', {}, 'Example: a live visitor counter'),
     h('p', {}, 'A whole page. Save it as an .html file and open it in two tabs: no server, no account. The count at the top of this page is the same call.'),
     code(EXAMPLE),
@@ -553,43 +579,40 @@ import { joinRoom } from '@sloev/trystero-corvax'
 
 const room = joinRoom({ appId: 'my-app' }, 'lobby')
 room.onPeerJoin(({ peerId }) => console.log('joined', peerId))`),
-    h('p', { class: 'small mute' }, 'Browsers without a bundler: ', h('code', {}, "import { joinRoom } from 'https://cdn.jsdelivr.net/npm/@sloev/trystero-corvax/+esm'")),
-    h('h2', {}, 'Rust'),
-    h('p', {}, 'The ', h('a', { href: JSON.parse(node.links || '{}')['crates.io'] }, 'corvax crate'), ' speaks the same protocol (desktops, servers, ESP32), checked against the same test vectors.'),
-    code(`corvax = "0.2"   # Cargo.toml; default-features = false without WebRTC`),
-    h('p', {}, 'Full docs (getting started, Rust, topics and post boxes, running an anchor, the protocol): ', h('a', { href: JSON.parse(node.links || '{}').Docs }, 'the CORVAX website'), '.'),
-    h('h2', { id: 'docs' }, 'Technical documentation'),
-    h('h3', {}, 'Start'),
-    h('p', {}, 'Browsers, no build step:'),
-    code(`<script type="module">\n  import { Peer } from\n    '${CDN}'\n</script>`),
-    h('p', {}, 'Node ≥ 22, Bun, Deno and bundlers:'),
-    code(`npm i @sloev/corvax\n\nimport { Peer } from '@sloev/corvax'\n// Deno: import { Peer } from 'npm:@sloev/corvax'`),
-    h('p', {}, 'Then:'),
-    code(`const me = await Peer.create()
-await me.publish()
-
-me.accept(({ from, channel }) => {
-  channel.onmessage = e => console.log(from, e.data)
-})
-
-const { channel } = await me.connect('<address>')
-channel.send('hello')`),
-    h('h3', {}, 'Reference'),
-    API.map(([sigs, what, ex]) => h('section', { class: 'ref' },
-      h('h4', {}, sigs.map(s => h('code', {}, s))), h('p', {}, what), code(ex))),
-    h('h3', {}, 'Run a node'),
-    code(`# an anchor when reachable on UDP+TCP 4799
-npx @sloev/corvax node
-
-# a first anchor of a network
-npx @sloev/corvax anchor --public-host IP
-
-# this anchor's list, as plain text
-curl -s ${node.origin}`),
-    h('p', {}, 'Running a public anchor? ', h('a', { href: 'https://github.com/sloev/CORVAX/issues/new?template=add-anchor.yml' }, 'Add it to the list'), ' that every release ships. Wire protocol: ', h('a', { href: 'https://github.com/sloev/CORVAX/blob/main/SPEC.md' }, 'SPEC.md'), '.'),
-    h('h3', {}, 'This node'), h('pre', { class: 'lines' }, node.line),
-    h('h3', {}, 'Known anchors'), h('pre', { class: 'lines' }, anchors.textContent))
+    h('p', { class: 'small mute' }, 'Browsers without a bundler: ', h('code', {}, "import { joinRoom } from 'https://cdn.jsdelivr.net/npm/@sloev/trystero-corvax/+esm'"))
+  )
 }
+
+// ---- DOCS: pages from /cx/docs.js (scripts/site.js builds it from the Markdown), read-the-docs style ----------------
+let docsMod = null
+function docsView () {
+  if (!docsMod) {
+    import('./docs.js').then(m => { docsMod = m; render() }, () => toast('Could not load the docs', true))
+    return h('p', { class: 'mute' }, 'Loading the docs…')
+  }
+  const pages = docsMod.PAGES, i = Math.max(0, pages.findIndex(p => p.id === ui.page)), page = pages[i]
+  const art = h('article')
+  art.innerHTML = page.html
+  for (const pre of art.querySelectorAll('pre.code')) pre.replaceWith(code(pre.textContent))
+  for (const slot of art.querySelectorAll('[data-slot]')) {
+    slot.replaceWith(...[].concat(slot.dataset.slot === 'diagram' ? diagram() : slot.dataset.slot === 'api' ? apiRef() : []))
+  }
+  art.prepend(h('h1', {}, page.title))
+  const prev = pages[i - 1], next = pages[i + 1]
+  art.append(h('nav', { class: 'pager' }, prev ? h('a', { href: `#docs/${prev.id}` }, `← ${prev.title}`) : h('span'), next ? h('a', { href: `#docs/${next.id}` }, `${next.title} →`) : h('span')))
+  const side = h('aside', {}, h('details', { open: matchMedia('(min-width:761px)').matches }, h('summary', {}, `Docs: ${page.title}`),
+    h('div', { class: 'pages' }, pages.flatMap(p => [h('a', { href: `#docs/${p.id}`, class: p.id === page.id ? 'on' : null }, p.title),
+      p.id === page.id && p.toc.length > 1 && h('div', { class: 'toc' }, p.toc.map(([id, t]) => h('a', { href: `#docs/${p.id}/${id}` }, t)))]))))
+  if (ui.at) requestAnimationFrame(() => document.getElementById(ui.at)?.scrollIntoView())
+  return h('div', { class: 'docs' }, side, art)
+}
+const apiRef = () => API.map(([sigs, what, ex]) => h('section', { class: 'ref' },
+  h('h4', {}, sigs.map(s => h('code', {}, s))), h('p', {}, what), code(ex)))
+addEventListener('hashchange', () => {
+  const r = route(), samePage = r.view === ui.view && r.page === ui.page
+  Object.assign(ui, r); render()
+  if (!r.at && !samePage) scrollTo(0, 0)
+})
 
 // ---- STATS ------------------------------------------------------------------------------------
 // The anchor's numbers come with the page (cached 30 s server-side); while visible they refresh every 30 s.
@@ -612,7 +635,10 @@ function stats () {
     me ? rows([['Open connections', [...chans.values()].filter(c => c.readyState === 'open').length], ['Topic links', me.topics.links.size],
       ['Topics joined', app.topics.length], ['Following', app.follows.length], ['Peers', Object.keys(app.contacts).length],
       ['Inbox anchors', me.inboxes.length], ['Known anchors', me.book.entries.size], ['Records in your store', me.store?.find([...me.topics.handles.values()].map(t => t.id)).length]])
-      : h('p', { class: 'mute small' }, 'Go online in APP to see your own numbers.'))
+      : h('p', { class: 'mute small' }, 'Go online in APP to see your own numbers.'),
+    h('h2', {}, 'This node'), h('pre', { class: 'lines' }, node.line || '(not reachable by strangers: a node, not an anchor)'),
+    h('p', { class: 'small mute' }, 'Plain text for programs: ', h('code', {}, `curl -s ${node.origin}`), '. Running a public anchor? ', h('a', { href: 'https://github.com/sloev/CORVAX/issues/new?template=add-anchor.yml' }, 'Add it to the list'), '.'),
+    h('h2', {}, 'Known anchors'), h('pre', { class: 'lines' }, anchors.textContent))
 }
 const started = Date.now()
 const since = s => s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} days`
