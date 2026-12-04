@@ -72,6 +72,7 @@ Errors: 201 generic · 202 rate limited · 203 protocol · 204 unknown or disabl
 | `cx_check` | `{k, port, hport}` → `{udp, http, ip, by}` | asks a different anchor (`cx_probe`) to `cx_hi` the caller |
 | `cx_probe` | `{ip, port, hport, k}` → `{udp, http}` | only for callers that are verified anchors |
 | `cx_send` | `{to, msg}` → `{queued}` | inbox: 120 s, ≤ 64 messages and ≤ 1 MB per key, deduplicated by SHA-256 |
+| `cx_hold` | `{to, msg, exp}` → `{held}` | post box for an offline recipient (§14): kept until `exp` (≤ 7 days), then gone; ≤ 64 messages and ≤ 1 MB per key, deduplicated by SHA-256; error 202 when full. Held messages come out with the recipient's `cx_listen` polls like any other, and are deleted when acknowledged (`after`). Anchors that restart keep them |
 | `cx_listen` | `{k, ts, sig, after?}` → `{msgs: [{seq, msg}]}` | HTTP. With `v: 2`: `sig = Ed25519("cx-listen:" ‖ ts ‖ ":" ‖ after ‖ ":" ‖ z32 key of this anchor)`, so a poll can't be replayed at another anchor and its ack can't be forged (without `v`: the old `"cx-listen:" ‖ ts`, accepted for older clients). ±300 s. `seq` = max(previous + 1, unix ms), so it keeps rising across anchor restarts. Deletes `seq ≤ after`; waits `w` seconds when idle (≤ 55, default 25; clients ask for 50); a newer poll for `k` ends the older one |
 | `cx_tpub` | `{r: [record ≤ 32]}` → `{ok: [status], now}` | §6 |
 | `cx_tfind` | `{t: [id ≤ 16]}` → `{r, now}` | live records, ≤ 100 per topic, newest first |
@@ -266,6 +267,7 @@ A **kept message** is a message (§2) whose inner part also has `exp` (absolute 
 
 - **Parcel id:** first 16 bytes of SHA-256(`msg`), hex. Carriers see `to` and `exp`; everything else is sealed.
 - **Delivery:** to the recipient over an open connection (then the copy is dropped), else to its inbox anchors, retried after 30 s, 1 min, 2 min … up to hourly, since it may be offline.
+- **Post boxes:** the sender also leaves its own parcel once with `cx_hold` at the recipient's inbox anchors (any sealed message ≤ 16 KB, not only parcels). It waits there until `exp`, so it arrives even when the sender is offline by the time the recipient comes back.
 - **Carrying:** on meeting a peer (every new connection, and each minute), a peer delivers the parcels addressed to it and hands over copies of ≤ 8 others with `cx_carry`. Each parcel goes to ≤ 3 peers per carrier and ≤ 4 hops (`h`).
 - **Limits:** a carrier keeps ≤ 64 parcels (browsers) or 1024, ≤ 8 per recipient; when full, the soonest-expiring parcel of others makes room. `carry: false` carries for nobody. Parcels are saved like the rest of a peer's memory.
 - **Receipt:** the recipient answers a kept message with the message `{cx:"got", id}` to its sender, which then drops its copy. It ignores copies it has already seen until `exp`.

@@ -116,7 +116,7 @@ Running a public anchor? [Add it](https://github.com/sloev/CORVAX/issues/new?tem
 
 - **Browsers** opening a node's `/` get the CORVAX app: **DOX** (an overview and the JS API reference; shown first, then the last view is remembered), **APP** (identity, peers, messages, topics, follows, updates) and **STATS** (this anchor and your node).
 - **`curl -s http://node:4799/`** gets the plain anchor list.
-- **Cloudflare Worker anchor:** `npx wrangler deploy` in this repo (HTTPS only: inboxes, topic storage, Beacons mirrored to Mainline via pkarr, and a rate-limited WebSocket relay as a last resort; no UDP, so no DHT routing or STUN). Optional fixed key: `wrangler secret put CORVAX_SEED` (64 hex chars). Check it with `node test/worker-check.js https://corvax.<account>.workers.dev`.
+- **Cloudflare Worker anchor:** `npx wrangler deploy` in this repo (HTTPS only: inboxes, post boxes for offline peers (`cx_hold`), topic storage, Beacons kept for 14 days and mirrored to Mainline via pkarr, and a rate-limited WebSocket relay as a last resort; no UDP, so no DHT routing or STUN). Optional fixed key: `wrangler secret put CORVAX_SEED` (64 hex chars). Check it with `node test/worker-check.js https://corvax.<account>.workers.dev`.
 - **HTTPS pages** need an anchor with an HTTPS origin: `cloudflared tunnel --url http://localhost:4799`, then `--web https://…`.
 - **A direct connection reveals your IP** to the peer you connect to.
 

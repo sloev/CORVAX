@@ -16,7 +16,7 @@ import { without } from './book.js'
 import { serveSocket } from './relay.js'
 
 const BODY_MAX = 24576                                // a 16 KB message plus its query
-const COST = { put: 6, cx_check: 12, cx_tpub: 2, cx_send: 1, cx_tfind: 1, cx_listen: 0.5, cx_twatch: 0.5, get: 1, get_peers: 1 }
+const COST = { put: 6, cx_check: 12, cx_tpub: 2, cx_send: 1, cx_hold: 4, cx_tfind: 1, cx_listen: 0.5, cx_twatch: 0.5, get: 1, get_peers: 1 }
 const ids = (x, max) => Array.isArray(x) ? x.filter(b => b instanceof Uint8Array && b.length === 32).slice(0, max) : []
 
 export function installHandlers (node) {
@@ -46,6 +46,12 @@ export function installHandlers (node) {
     if (!(a.to instanceof Uint8Array) || a.to.length !== 32 || !(a.msg instanceof Uint8Array) || a.msg.length > MAX_MESSAGE) throw [203, 'bad message']
     await node.inboxes.put(a.to, a.msg)
     return { queued: 1 }
+  }
+  // A post box for a recipient that may be offline (SPEC §14): kept until exp, then gone.
+  h.cx_hold = async a => {
+    if (!(a.to instanceof Uint8Array) || a.to.length !== 32 || !(a.msg instanceof Uint8Array) || a.msg.length > MAX_MESSAGE || typeof a.exp !== 'number') throw [203, 'bad message']
+    if (!await node.inboxes.hold(a.to, a.msg, a.exp)) throw [202, 'post box full']
+    return { held: 1 }
   }
 }
 

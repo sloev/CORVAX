@@ -156,6 +156,10 @@ export class Peer {
     const beacon = await this.resolve(address).catch(() => null)
     const urls = (beacon?.c || []).map(line => { const e = parseLine(line); return e && this.urlOf(e) }).filter(Boolean)
     if (!urls.length) return false
+    if (p.mine && !p.held) {      // our own parcel: also leave it in the recipient's post boxes (cx_hold), so it arrives even
+      p.held = true               // when we're offline by the time they come back (anchors without post boxes just say no)
+      for (const u of urls) this.rpc(u, 'cx_hold', { to: p.to, msg: p.msg, exp: p.exp }, { retries: 0 }).catch(() => {})
+    }
     return hedge(urls.map(u => () => this.rpc(u, 'cx_send', { to: p.to, msg: p.msg })), 700).then(() => true, () => false)
   }
   // Meeting a peer: deliver what is for it, and give it copies of up to 8 other parcels (each parcel to ≤ 3 peers, ≤ 4 hops).
