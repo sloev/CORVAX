@@ -48,9 +48,9 @@ export function installHandlers (node) {
     return { queued: 1 }
   }
   // A post box for a recipient that may be offline (SPEC §14): kept until exp, then gone.
-  h.cx_hold = async a => {
+  h.cx_hold = async (a, from) => {
     if (!(a.to instanceof Uint8Array) || a.to.length !== 32 || !(a.msg instanceof Uint8Array) || a.msg.length > MAX_MESSAGE || typeof a.exp !== 'number') throw [203, 'bad message']
-    if (!await node.inboxes.hold(a.to, a.msg, a.exp)) throw [202, 'post box full']
+    if (!await node.inboxes.hold(a.to, a.msg, a.exp, from?.host || '')) throw [202, 'post box full']
     return { held: 1 }
   }
 }
@@ -150,7 +150,7 @@ export function handler (node) {
       const after = typeof a.after === 'number' ? a.after : 0
       // v 2 binds the poll to this anchor and to its ack; the old form stays for older clients
       if (!await verify(a.k, a.sig, utf8(a.v === 2 ? `cx-listen:${a.ts}:${after}:${node.key}` : `cx-listen:${a.ts}`))) throw [206, 'bad signature']
-      return poll(from.host, async () => ({ msgs: await node.inboxes.listen(a.k, after, signal, a.w * 1000) }))
+      return poll(from.host, async () => ({ msgs: await node.inboxes.listen(a.k, after, signal, a.w * 1000, { held: a.v === 2 }) }))
     }
     return node.dht.answer(q, a, from)
   }

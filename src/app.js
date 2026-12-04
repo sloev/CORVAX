@@ -554,6 +554,10 @@ import { joinRoom } from '@sloev/trystero-corvax'
 const room = joinRoom({ appId: 'my-app' }, 'lobby')
 room.onPeerJoin(({ peerId }) => console.log('joined', peerId))`),
     h('p', { class: 'small mute' }, 'Browsers without a bundler: ', h('code', {}, "import { joinRoom } from 'https://cdn.jsdelivr.net/npm/@sloev/trystero-corvax/+esm'")),
+    h('h2', {}, 'Rust'),
+    h('p', {}, 'The ', h('a', { href: JSON.parse(node.links || '{}')['crates.io'] }, 'corvax crate'), ' speaks the same protocol (desktops, servers, ESP32), checked against the same test vectors.'),
+    code(`corvax = "0.2"   # Cargo.toml; default-features = false without WebRTC`),
+    h('p', {}, 'Full docs (getting started, Rust, topics and post boxes, running an anchor, the protocol): ', h('a', { href: JSON.parse(node.links || '{}').Docs }, 'the CORVAX website'), '.'),
     h('h2', { id: 'docs' }, 'Technical documentation'),
     h('h3', {}, 'Start'),
     h('p', {}, 'Browsers, no build step:'),

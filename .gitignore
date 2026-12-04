@@ -3,3 +3,4 @@ dist/
 rust/target/
 rust/esp32/target/
 rust/esp32/.embuild/
+.wrangler/
