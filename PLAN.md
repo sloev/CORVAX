@@ -27,7 +27,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - rooms, history, group encryption; durable messaging beyond kept messages (≤ 7 days, ≤ 4 KB, best effort)
 - gossip beyond bounded broadcast, routing beyond 4 hops or with idle announcements, reputation, incentives, telemetry, central services
 - our own WebRTC stack, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay`
-- BEP 5 as a topic index; a second full implementation (the Rust port in corvax-native is a conformance-tested subset for devices that can't run JS)
+- BEP 5 as a topic index; a second full implementation (the Rust port in `rust/` is a conformance-tested subset for devices that can't run JS)
 
 ## Decisions
 
@@ -48,7 +48,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | Messages ≤ 16 KB sealed | Fits any WebRTC offer, Trystero's included (its signals measure 150 B – 1 KB) |
 | Trystero via its public `createTopicStrategy`, our own package | No fork, no relay; members by presence, signals mesh-first |
 | One JS core + hosts, not a native rewrite | One protocol implementation; apps stay small (system webview + a thin native shell) |
-| Apps live in `sloev/corvax-native` | The protocol repo stays small and runtime-free |
+| Apps live in `apps/` (moved from `sloev/corvax-native`) | One repo; the npm package still ships only the library |
 | Peers serve what anchors serve, over WebRTC | A connected network survives losing every anchor; all nodes have the same features |
 | Inbox anchors by XOR distance among the good ones; dead inboxes replaced | Load spreads over all anchors instead of the top two; peers stay reachable |
 | Light on anchors: 50 s polls, deflated message bodies, candidates in the SDP or batched, Beacons cached 10 min, refresh every 30 min | One connection costs 2 messages (~1.6 KB) instead of 4+ (~3 KB); idle traffic halves. Negotiated by `v=2` in the Beacon, so older peers keep working |
@@ -69,8 +69,8 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | 4 | here | Host interface: `anchor.js` / `node.js` / `lan.js` free of Node APIs; `host-node.js` | ✅ |
 | 5 | here | Local node: apps find `127.0.0.1:4799` (native by default, browsers `local: true`), never shared; loopback allowed on https pages | ✅ |
 | 6 | here | SPEC §10–12, README, DOX, release job publishes the transport; `dist/corvax-node.min.js` (70 KB) for app hosts | ✅ (the transport's first npm version is published by hand) |
-| 7 | corvax-native | Desktop app (Tauri v2): the core in a hidden webview, Rust host (UDP, HTTP long polls, WebSocket, kv, DNS), tray, autostart, App Nap off; ≤ 8 MB | ✅ built on Linux: **4.6 MB**; run headless, it serves the node and other CORVAX apps use it as their local node. macOS/Windows not yet built |
-| 8 | corvax-native | Android app: foreground service (`connectedDevice`) with a headless WebView, Kotlin host, BLE (KRPC as `ble:<id>`) + Wi-Fi Direct; APK ≤ 6 MB; GitHub + F-Droid | sketched (not built: no Android SDK here) |
+| 7 | apps/desktop | Desktop app (Tauri v2): the core in a hidden webview, Rust host (UDP, HTTP long polls, WebSocket, kv, DNS), tray, autostart, App Nap off; ≤ 8 MB | ✅ built on Linux: **4.6 MB**; run headless, it serves the node and other CORVAX apps use it as their local node. macOS/Windows not yet built |
+| 8 | apps/android | Android app: foreground service (`connectedDevice`) with a headless WebView, Kotlin host, BLE (KRPC as `ble:<id>`) + Wi-Fi Direct; APK ≤ 6 MB; GitHub + F-Droid | sketched (not built: no Android SDK here) |
 | 9 | upstream | Trystero issue with design and numbers, then a PR as the maintainer prefers | after 2 releases of the transport |
 
 ## Status
@@ -88,4 +88,4 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - [ ] Firefox and WebKit (CI, run by hand), real Safari
 - [ ] Two browsers on two real networks
 - [ ] A live run on the Mainline DHT (needs outbound UDP)
-- [ ] Apps ([corvax-native](https://github.com/sloev/corvax-native)): desktop on macOS and Windows; Android build, 24 h background test, offline mesh between two phones
+- [ ] Apps ([`apps/`](apps/)): desktop on macOS and Windows; Android build, 24 h background test, offline mesh between two phones
