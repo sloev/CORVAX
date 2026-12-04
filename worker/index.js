@@ -101,7 +101,7 @@ export class Anchor extends DurableObject {
     const poll = q === 'cx_listen' || q === 'cx_twatch'
     if (poll && (this.polls.get(ip) || 0) >= POLLS_PER_IP) return reply({ t: m.t, y: 'e', e: [202, 'too many polls'] })
     if (poll) this.polls.set(ip, (this.polls.get(ip) || 0) + 1)
-    try { out = { t: m.t, y: 'r', r: await this.answer(q, m.a, origin, req.signal) } } catch (e) {
+    try { out = { t: m.t, y: 'r', r: await this.answer(q, m.a, origin, req.signal, ip) } } catch (e) {
       const [code, msg] = Array.isArray(e) ? e : [201, e.message || 'error']
       out = { t: m.t, y: 'e', e: [code, msg] }
     } finally { if (poll) { const n = this.polls.get(ip) - 1; n ? this.polls.set(ip, n) : this.polls.delete(ip) } }
@@ -121,7 +121,7 @@ export class Anchor extends DurableObject {
     return b.tokens >= cost && (b.tokens -= cost, true)
   }
 
-  async answer (q, a, origin, signal) {
+  async answer (q, a, origin, signal, ip = '') {
     if (q === 'ping') return {}
     if (['cx_hi', 'cx_tpub', 'cx_tfind'].includes(q)) return serve({ id: this.id, store: this.store, line: this.line(origin), relay: true, stored: raw => this.persist(raw) }, q, a)
     if (q === 'cx_anchors') { if (a.me instanceof Uint8Array && a.me.length <= 255) this.ctx.waitUntil(this.learn(str(a.me))); return { a: without(this.listing(origin), a.have) } }
@@ -132,7 +132,7 @@ export class Anchor extends DurableObject {
     }
     if (q === 'cx_hold') {
       if (!(a.to instanceof Uint8Array) || a.to.length !== 32 || !(a.msg instanceof Uint8Array) || a.msg.length > MAX_MESSAGE || typeof a.exp !== 'number') throw [203, 'bad message']
-      if (!await this.inboxes.hold(a.to, a.msg, a.exp)) throw [202, 'post box full']
+      if (!await this.inboxes.hold(a.to, a.msg, a.exp, ip)) throw [202, 'post box full']
       return { held: 1 }
     }
     if (q === 'cx_listen') {
@@ -140,7 +140,7 @@ export class Anchor extends DurableObject {
       const after = typeof a.after === 'number' ? a.after : 0
       // v 2 binds the poll to this anchor and to its ack; the old form stays for older clients
       if (!await verify(a.k, a.sig, utf8(a.v === 2 ? `cx-listen:${a.ts}:${after}:${this.key}` : `cx-listen:${a.ts}`))) throw [206, 'bad signature']
-      return { msgs: await this.inboxes.listen(a.k, after, signal, a.w * 1000) }
+      return { msgs: await this.inboxes.listen(a.k, after, signal, a.w * 1000, { held: a.v === 2 }) }
     }
     if (q === 'cx_twatch') {
       const t = Array.isArray(a.t) ? a.t.filter(b => b instanceof Uint8Array && b.length === 32).slice(0, 64) : []

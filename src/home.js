@@ -22,7 +22,7 @@ export function stats (anchor, { inboxes, store, bridges, extra = {} }) {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 const DESC = 'Find any peer by its key or a topic, from any runtime, and talk directly over WebRTC. No account, no central server required.'
-export const LINKS = { GitHub: 'https://github.com/sloev/CORVAX', npm: 'https://www.npmjs.com/package/@sloev/corvax', 'Buy me a coffee ☕': 'https://buymeacoffee.com/sloev' }
+export const LINKS = { Docs: 'https://sloev.github.io/CORVAX/docs/overview.html', GitHub: 'https://github.com/sloev/CORVAX', npm: 'https://www.npmjs.com/package/@sloev/corvax', 'crates.io': 'https://crates.io/crates/corvax', 'Buy me a coffee ☕': 'https://buymeacoffee.com/sloev' }
 
 export function homepage ({ origin, line, anchor, services = [], uptime = 0, anchors = '', stats = {} }) {
   // `anchor` = this peer is publicly reachable; every peer serves the same protocol

@@ -167,7 +167,7 @@ test('post boxes (cx_hold): kept for an offline recipient until acked or exp, pe
   const { identity, sign } = await import('../src/crypto.js')
   const { Inboxes } = await import('../src/inbox.js')
   const me = await identity()
-  const listen = async after => { const ts = Date.now(); return rpc(a, 'cx_listen', { k: me.pub, ts, sig: await sign(me, utf8(`cx-listen:${ts}`)), after, w: 1 }) }
+  const listen = async after => { const ts = Date.now(); return rpc(a, 'cx_listen', { k: me.pub, ts, v: 2, sig: await sign(me, utf8(`cx-listen:${ts}:${after}:${a.key}`)), after, w: 1 }) }
 
   const msg = random(300)
   assert.deepEqual((await rpc(a, 'cx_hold', { to: me.pub, msg, exp: Date.now() + 86400e3 })).r.held, 1)
@@ -194,4 +194,16 @@ test('post boxes (cx_hold): kept for an offline recipient until acked or exp, pe
   assert.deepEqual(got.map(m => m.msg), [msg], 'a restarted anchor still has it')
   await restarted.listen(me.pub, got[0].seq, AbortSignal.abort(), 1)
   assert.equal(rows.size, 0, 'acked: deleted from storage too')
+})
+
+test('post boxes: only a bound (v2) listen gets or deletes held post; each sender has a daily quota', async () => {
+  const { Inboxes, HOLD_SENDER } = await import('../src/inbox.js')
+  const ib = new Inboxes(), k = random(32), exp = Date.now() + 3600e3
+  assert.equal(await ib.hold(k, random(20), exp, 'a'), true)
+  const old = await ib.listen(k, Date.now() + 1e9, null, 1000, { held: false })   // replayed unbound signature, huge ack
+  assert.equal(old.length, 0, 'an old-style listen sees no held post')
+  assert.equal((await ib.listen(k, 0, null, 1000)).length, 1, 'and could not delete it')
+  for (let i = 0; i < HOLD_SENDER.msgs; i++) await ib.hold(random(32), random(10), exp, 'b')
+  assert.equal(await ib.hold(random(32), random(10), exp, 'b'), false, 'quota used up')
+  assert.equal(await ib.hold(random(32), random(10), exp, 'c'), true, 'other senders unaffected')
 })
