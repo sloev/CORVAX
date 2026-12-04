@@ -1,4 +1,8 @@
-# CORVAX in Rust (ESP32)
+# CORVAX in Rust
+
+The `corvax` crate, plus a desktop CLI and ESP32 firmware. (Moved here from `corvax-native/embedded`, with its history.)
+
+## Crates
 
 The CORVAX protocol for devices that can't run the JS core, with **WebRTC DataChannels** (str0m, pure-Rust crypto).
 
@@ -8,7 +12,7 @@ The CORVAX protocol for devices that can't run the JS core, with **WebRTC DataCh
 | `corvax-cli` | `corvax-rs "<anchor line>" [name]`: the peer on a desktop (3.9 MB); echoes messages, prints DataChannel data |
 | `esp32` | firmware for the ESP32-S3 (PSRAM recommended): Wi-Fi, identity in NVS, HTTPS anchors, accepts DataChannels |
 
-**Conformance:** `cargo test` checks every primitive against `corvax/tests/vectors.json`, made by the JS core (`node scripts/vectors.js` in CORVAX): identical keys, signatures and records; messages sealed in JS open here and the reverse.
+**Conformance:** `cargo test` checks every primitive against `../test/vectors.json`, made by the JS core (`node scripts/vectors.js`): identical keys, signatures and records; messages sealed in JS open here and the reverse.
 
 **Tested against the JS core:** a JS peer resolved a Rust peer's record, exchanged sealed messages with it both ways, and opened a WebRTC DataChannel to it through a JS anchor.
 

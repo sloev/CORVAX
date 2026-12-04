@@ -5,7 +5,7 @@ use corvax::record::{signable, Anchor, Beacon};
 use corvax::text::{hex, unhex, unz32, z32};
 use serde_json::Value as J;
 
-fn vectors() -> J { serde_json::from_str(include_str!("vectors.json")).unwrap() }
+fn vectors() -> J { serde_json::from_str(include_str!("../../../test/vectors.json")).unwrap() }
 fn seed(s: &J) -> [u8; 32] { unhex(s.as_str().unwrap()).unwrap().try_into().unwrap() }
 fn from_json(v: &J) -> Value {
     match v {

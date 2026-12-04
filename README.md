@@ -9,6 +9,7 @@ Find any peer by its key or by a topic, from any runtime, and open an encrypted 
 - **No central server required.** Anchors are ordinary peers that others can reach; anyone can run one, none is trusted, and they only introduce peers (never in the data path).
 - **Topics:** leased, signed presence plus short best-effort broadcasts.
 - **Zero runtime dependencies, no build step.** Runs in browsers, Node ≥ 22, Bun and Deno.
+- **Rust too:** the [`corvax` crate](rust/) (desktops, servers, ESP32) speaks the same protocol, checked against the same test vectors.
 
 ```mermaid
 flowchart LR
@@ -48,6 +49,15 @@ chess.subscribe({ presence: e => {}, message: m => {} })
 await chess.search()                           // [{ address, presence: 'recent', expires }]
 await chess.broadcast({ move: 'e4' })          // ≤ 1 KB, best-effort, never stored
 ```
+
+### Rust
+
+```toml
+corvax = { version = "0.2", default-features = false }   # without WebRTC; default features add DataChannels (str0m)
+```
+
+Identity, Beacons, sealed and kept messages, post boxes, topics, inboxes and (feature `webrtc`) DataChannels: see
+[`rust/`](rust/). It also builds for the ESP32-S3 ([status](rust/README.md)).
 
 ### Helpers
 
