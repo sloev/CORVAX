@@ -1,6 +1,6 @@
 # CORVAX in Rust
 
-The `corvax` crate, plus a desktop CLI and ESP32 firmware. (Moved here from `corvax-native/embedded`, with its history.)
+The `corvax` crate, plus a desktop CLI and ESP32 firmware. (Moved here from `corvax-native/embedded`, with its history; the apps are in `../apps`.)
 
 ## Crates
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Test vectors (test/vectors.json) from this implementation: every other implementation (corvax-native's Rust port)
+// Test vectors (test/vectors.json) from this implementation: every other implementation (the Rust port in rust/)
 // must reproduce or accept them byte for byte. Deterministic except sealed messages, which a port must open.
 //   node scripts/vectors.js > test/vectors.json
 import { identity, sign, hkdf } from '../src/crypto.js'

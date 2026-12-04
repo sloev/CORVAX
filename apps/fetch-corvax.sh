@@ -2,6 +2,7 @@
 # Copy the CORVAX node bundle, library and logo from npm into shared/corvax/, and shared/ into both apps.
 #   ./fetch-corvax.sh [version]   (default: the latest release)
 set -e
+cd "$(dirname "$0")"                       # works from anywhere (CI runs it from the repo root)
 V=${1:-$(npm view @sloev/corvax version)}
 rm -rf shared/corvax && mkdir -p shared/corvax
 curl -fsSL "https://registry.npmjs.org/@sloev/corvax/-/corvax-$V.tgz" | tar xz -C shared/corvax --strip-components=1 package/dist package/src package/assets
