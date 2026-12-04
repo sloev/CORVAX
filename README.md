@@ -1,5 +1,5 @@
 <p align="center"><img src="assets/logo/corvax-256.png" width="160" alt="CORVAX logo"></p>
-<p align="center"><a href="https://corvax.sloev.workers.dev">Homepage</a> · <a href="https://www.npmjs.com/package/@sloev/corvax">npm</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></p>
+<p align="center"><a href="https://sloev.github.io/CORVAX/">Website &amp; docs</a> · <a href="https://corvax.sloev.workers.dev">Live anchor</a> · <a href="https://crates.io/crates/corvax">crates.io</a> · <a href="https://www.npmjs.com/package/@sloev/corvax">npm</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></p>
 
 # CORVAX
 
