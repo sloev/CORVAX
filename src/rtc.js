@@ -61,9 +61,14 @@ function flush (s) {
 
 function register (peer, address, s) {
   const conn = { address, pc: s.pc, app: s.app, ctl: s.ctl }
+  // Both sides dialled at once: two working connections. The older one keeps working, but must still be closed with
+  // the peer (it's no longer in conns).
+  const old = peer.conns.get(address)
+  if (old && old.pc !== s.pc) peer.replaced.add(old)
   peer.conns.set(address, conn)
   s.ctl.onmessage = e => relay.onControl(peer, conn, e.data)
-  const gone = () => { if (peer.conns.get(address) === conn) peer.conns.delete(address); relay.onClosed(peer, conn); peer.weaveSoon() }   // heal the backbone
+  const gone = () => { peer.replaced.delete(conn); try { conn.pc.close() } catch {}   // the other side closed: free ours too
+    if (peer.conns.get(address) === conn) peer.conns.delete(address); relay.onClosed(peer, conn); peer.weaveSoon() }   // heal the backbone
   s.ctl.onclose = gone
   peer.greet(s.ctl, address).catch(() => {})              // mesh: swap Beacons and anchor lists, remember the peer
   return conn
@@ -96,7 +101,7 @@ export async function direct (peer, address, { timeout = 10000, purpose = 'app',
 // Incoming signalling: offer / answer / cand
 export async function onSignal (peer, from, body) {
   const sid = String(body.sid || '')
-  if (!sid || sid.length > 24) return
+  if (!sid || sid.length > 24 || peer.abort?.signal.aborted) return    // closed: no new connections
   // A session belongs to one address: only that peer may answer it or add candidates to it.
   const mine = peer.sessions.get(sid), theirs = mine?.address === from ? mine : null
   if (body.cx === 'cand') {
@@ -129,6 +134,7 @@ export async function onSignal (peer, from, body) {
     await peer.signal(from, { cx: 'answer', sid, sdp: s.pc.localDescription.sdp })
     await withTimeout(s.open, 30000, 'ice-failed')
   } catch { try { s.pc.close() } catch {} if (tp) peer.topics.release(from, tp); return } finally { peer.sessions.delete(sid) }
+  if (peer.abort?.signal.aborted) { try { s.pc.close() } catch {} return }   // closed while it was connecting
   const conn = register(peer, from, s)
   if (purpose === 'topic') return peer.topics.attach(from, tp, conn.app, 'direct')
   if (purpose === 'app') for (const fn of peer.acceptors) fn({ from, channel: conn.app, pc: conn.pc, kind: 'direct' })
