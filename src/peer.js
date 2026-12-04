@@ -61,6 +61,7 @@ export class Peer {
     p.carryFor = o.carry ?? true             // carry kept messages for others (bounded)
     p.carryMax = isBrowser ? 64 : 1024
     p.conns = new Map()                      // address -> open direct connection { pc, app, ctl }
+    p.replaced = new Set()                   // older duplicates of conns (both sides dialled at once): closed with the peer
     p.wsRelays = new Map()                   // anchor key -> WebSocket relay connection (last resort)
     p.sessions = new Map()                   // sid -> WebRTC negotiation state
     p.bridges = new Map()                    // sid -> sessions we relay for others
@@ -589,10 +590,12 @@ export class Peer {
     clearInterval(this.sweeper)
     this.abort.abort()
     clearTimeout(this.republish)
-    for (const c of this.conns.values()) try { c.pc.close() } catch {}
+    const closing = []
+    for (const c of [...this.conns.values(), ...this.replaced]) try { closing.push(c.pc.close()) } catch {}
     for (const c of this.wsRelays.values()) try { c.ws.close() } catch {}
-    for (const s of this.sessions.values()) try { s.pc?.close() } catch {}
-    this.conns.clear(); this.sessions.clear()
+    for (const s of this.sessions.values()) try { closing.push(s.pc?.close()) } catch {}
+    this.conns.clear(); this.sessions.clear(); this.replaced.clear()
+    await Promise.allSettled(closing)         // werift (Node) closes its sockets asynchronously
   }
 }
 
@@ -603,7 +606,8 @@ async function pickRTC (given) {
 }
 
 export function defaultPlatform () {
-  const ls = (() => { try { return globalThis.localStorage } catch { return null } })()
+  // Browsers only: Node ≥ 25's localStorage needs --localstorage-file (and warns when touched without it)
+  const ls = (() => { try { return typeof document !== 'undefined' ? globalThis.localStorage : null } catch { return null } })()
   return {
     loadCache: () => { try { return ls?.getItem('corvax.anchors') || '' } catch { return '' } },
     saveCache: t => { try { ls?.setItem('corvax.anchors', t) } catch {} },

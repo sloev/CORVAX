@@ -6,12 +6,14 @@ import { Peer } from './peer.js'
 
 const doc = typeof document !== 'undefined' ? document : null
 const here = () => typeof location !== 'undefined' ? (location.host + location.pathname).slice(0, 150) : 'default'
-// One key per tab (sessionStorage): a reload is the same peer, a new tab another one.
+// One key per tab (sessionStorage): a reload is the same peer, a new tab another one. Browsers only: Node ≥ 25 has a
+// process-wide sessionStorage too, where every call would get the same key (and the peers couldn't see each other).
 async function tabPeer (slot, options) {
+  const ss = doc ? globalThis.sessionStorage : null
   let seed = null
-  try { seed = sessionStorage.getItem(slot) } catch {}
+  try { seed = ss?.getItem(slot) ?? null } catch {}
   const p = await Peer.create({ seed, ...options })
-  try { sessionStorage.setItem(slot, p.seed) } catch {}
+  try { ss?.setItem(slot, p.seed) } catch {}
   return p
 }
 
