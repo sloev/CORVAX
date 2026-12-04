@@ -1,9 +1,21 @@
 [package]
 name = "corvax"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
-description = "CORVAX for ESP32 and native hosts: identity, Beacons, sealed messages, inboxes, WebRTC DataChannels"
+description = "CORVAX in Rust: find any peer by its key or a topic, sealed messages, post boxes for offline peers, WebRTC DataChannels. Runs on desktops and ESP32."
+repository = "https://github.com/sloev/CORVAX"
+homepage = "https://sloev.github.io/CORVAX/"
+documentation = "https://docs.rs/corvax"
+readme = "README.md"
+keywords = ["p2p", "webrtc", "discovery", "signalling", "esp32"]
+categories = ["network-programming", "cryptography", "embedded"]
+autotests = false
+
+[[test]]
+name = "vectors"
+path = "tests/vectors.rs"
+exclude = ["tests/"]          # its conformance test reads ../../test/vectors.json in the CORVAX repo (CI runs it)
 
 [features]
 default = ["webrtc"]
