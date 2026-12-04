@@ -1,49 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Topics and post boxes · CORVAX</title><meta name="description" content="CORVAX: find any peer by its key or a topic, from any runtime, and talk directly. No account, no central server required.">
-<link rel="icon" href="../favicon.ico"><meta property="og:image" content="https://sloev.github.io/CORVAX/corvax-256.png">
-<style>:root{--bg:#fcfbf8;--fg:#17181c;--mute:#6b6c72;--line:#e4e1da;--card:#f4f2ec;--accent:#c2410c;--code:#f1eee6}
-@media (prefers-color-scheme:dark){:root{--bg:#121317;--fg:#ecebe7;--mute:#9a9aa2;--line:#2a2c33;--card:#1a1c22;--accent:#fb923c;--code:#1c1e25}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-header{display:flex;align-items:center;gap:18px;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-header .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.12em;color:var(--fg)}header img{width:30px;height:30px}
-header nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}header nav a{color:var(--fg);font-weight:600}header nav a.on{color:var(--accent)}
-code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:5px}
-pre{background:var(--code);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
-.table{overflow:auto}table{border-collapse:collapse;margin:12px 0;font-size:14.5px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
-blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card);border-radius:0 8px 8px 0}
-.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:36px;max-width:1180px;margin:0 auto;padding:26px 22px 60px}
-aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;font-size:14.5px}
-aside a{display:block;padding:4px 10px;border-radius:7px;color:var(--fg)}aside a.on{background:var(--card);color:var(--accent);font-weight:700}
-aside .sub a{font-size:13px;padding-left:22px;color:var(--mute)}
-main.doc h1{margin-top:0;font-size:32px}main.doc h2{margin-top:36px;padding-top:8px;border-top:1px solid var(--line)}
-.api{margin:22px 0}.api h3{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:16px}.api h3 code{white-space:normal;overflow-wrap:anywhere}main.doc p,main.doc li{overflow-wrap:anywhere}.api .ret{color:var(--mute);background:none}
-.diagram{margin:18px 0;max-width:520px;color:var(--fg)}.diagram svg{width:100%;height:auto}
-.hero{max-width:980px;margin:0 auto;padding:60px 22px 30px;display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}
-.hero h1{font-size:46px;line-height:1.1;margin:0 0 14px}.hero p.lead{font-size:19px;color:var(--mute)}
-.btn{display:inline-block;padding:9px 16px;border-radius:9px;font-weight:700;border:1px solid var(--line);color:var(--fg);margin:4px 8px 4px 0}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.cards{max-width:980px;margin:0 auto;padding:10px 22px 30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--mute);font-size:14.5px}
-.wide{max-width:980px;margin:0 auto;padding:0 22px 40px}footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var(--mute);font-size:13px}
-.menu{display:none}
-@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:6px}.hero{grid-template-columns:1fr;padding-top:34px}.hero h1{font-size:36px}
-header nav{display:none}header nav.open{display:flex;position:absolute;top:56px;right:10px;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 16px}.menu{display:block;margin-left:auto;background:none;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:4px 10px;font-size:18px}}</style></head><body>
-<header><a class="brand" href="../index.html"><img src="../corvax-256.png" alt="">CORVAX</a>
-<button class="menu" onclick="document.querySelector('header nav').classList.toggle('open')" aria-label="Menu">☰</button>
-<nav><a href="../docs/overview.html" class="on">Docs</a><a href="https://github.com/sloev/CORVAX">GitHub</a><a href="https://www.npmjs.com/package/@sloev/corvax">npm</a><a href="https://crates.io/crates/corvax">crates.io</a></nav></header>
-<div class="layout"><aside><a href="overview.html">Overview</a><a href="start.html">Getting started</a><a href="api.html">JavaScript API</a><a href="rust.html">Rust</a><a href="messaging.html" class="on">Topics and post boxes</a><div class="sub"><a href="#topics">Topics</a><a href="#messages-to-peers-that-are-offline">Messages to peers that are offline</a></div><a href="node.html">Run a node</a><a href="apps.html">Apps</a><a href="protocol.html">Protocol (SPEC)</a><a href="design.html">Design notes</a></aside><main class="doc"><h1 id="topics-and-post-boxes">Topics and post boxes</h1>
-<h2 id="topics">Topics</h2>
-<p>A topic is any name (<code>chess</code>, <code>my-app/lobby</code>): its id is <code>SHA-256(&quot;cx/topic:&quot; ‖ normalized name)</code>. Joining one publishes a <b>presence record</b>: signed by your key, valid for at most 10 minutes, renewed while you stay. Storage peers (anchors and connected peers) keep records; readers verify each one, so nobody can claim to be someone else.</p>
-<ul><li><code>topic.search()</code> lists who is there now; <code>topic.subscribe()</code> follows changes (long polls on the storage peers).</li><li><code>topic.broadcast()</code> sends a short (≤ 1 KB) best-effort message to the topic's members, over the links between them.</li></ul>
-<p>Any Ed25519 key can publish presence, not only a CORVAX identity: the Rust crate signs records through a closure, so another system's key can be its own presence (Goober Swarm publishes its iroh endpoint id this way).</p>
-<h2 id="messages-to-peers-that-are-offline">Messages to peers that are offline</h2>
-<p>Messages go to the recipient's inbox anchors (from its Beacon). An inbox keeps a message for 2 minutes. For longer:</p>
-<ul><li><b>Kept messages</b> (<code>send(…, { keep })</code>, up to 7 days) wait on the sender's device and are retried, less and less often, until the recipient answers with a receipt. They also travel with the peers the sender meets.</li><li><b>Post boxes</b> (<code>cx_hold</code>): the sender also leaves its kept message at the recipient's inbox anchors, which keep it until it expires. It comes out with the recipient's next inbox poll, <b>even if the sender is offline by then</b>. Anchors that restart keep their post boxes (the Worker stores them in SQLite).</li></ul>
-<p>Limits per recipient: 64 messages and 1 MB in post boxes; each message at most 16 KB sealed. Split bigger payloads.</p>
-<pre><code>await me.send(address, { report }, { keep: 3 * 86400e3 })   // inbox now, post box for 3 days, retried until receipted</code></pre>
-<pre><code>// Rust: to a recipient whose keys you already know, no Beacon lookup needed
-peer.post(&amp;their_key, &amp;their_x, &amp;[], serde_json::json!({ &quot;report&quot;: 1 }), Some(3 * 86_400_000))?;</code></pre>
-<p>What an anchor learns from a post box: that a sealed message of some size waits for some address, and when it was left. Not who sent it, and not what it says.</p></main></div>
-<footer>CORVAX · MIT · <a href="https://github.com/sloev/CORVAX">github.com/sloev/CORVAX</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></footer>
-</body></html>
+<html lang="en"><meta charset="utf-8"><title>CORVAX</title>
+<meta http-equiv="refresh" content="0; url=https://corvax.sloev.workers.dev/#docs/messaging"><link rel="canonical" href="https://corvax.sloev.workers.dev/#docs/messaging">
+<script>location.replace("https://corvax.sloev.workers.dev/#docs/messaging")</script>
+<p>CORVAX lives at <a href="https://corvax.sloev.workers.dev/#docs/messaging">https://corvax.sloev.workers.dev/#docs/messaging</a>.</p>

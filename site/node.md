@@ -8,7 +8,7 @@ npx @sloev/corvax anchors                  # print the anchor book
 
 - **Apps on the same device** find a node at `http://127.0.0.1:4799` by themselves and use it first (native runtimes
   by default, browsers with `Peer.create({ local: true })`).
-- **Browsers** opening a node's `/` get the CORVAX app: **DOX** (overview and API reference), **APP** (identity,
+- **Browsers** opening a node's `/` get this website: the overview, **DOCS**, **APP** (identity,
   peers, messages, topics) and **STATS**. `curl -s http://node:4799/` gets the plain anchor list.
 - **HTTPS pages** need an anchor with an HTTPS origin: `cloudflared tunnel --url http://localhost:4799`, then
   `--web https://…`.

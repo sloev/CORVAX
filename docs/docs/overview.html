@@ -1,48 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overview · CORVAX</title><meta name="description" content="CORVAX: find any peer by its key or a topic, from any runtime, and talk directly. No account, no central server required.">
-<link rel="icon" href="../favicon.ico"><meta property="og:image" content="https://sloev.github.io/CORVAX/corvax-256.png">
-<style>:root{--bg:#fcfbf8;--fg:#17181c;--mute:#6b6c72;--line:#e4e1da;--card:#f4f2ec;--accent:#c2410c;--code:#f1eee6}
-@media (prefers-color-scheme:dark){:root{--bg:#121317;--fg:#ecebe7;--mute:#9a9aa2;--line:#2a2c33;--card:#1a1c22;--accent:#fb923c;--code:#1c1e25}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-header{display:flex;align-items:center;gap:18px;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-header .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.12em;color:var(--fg)}header img{width:30px;height:30px}
-header nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}header nav a{color:var(--fg);font-weight:600}header nav a.on{color:var(--accent)}
-code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:5px}
-pre{background:var(--code);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
-.table{overflow:auto}table{border-collapse:collapse;margin:12px 0;font-size:14.5px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
-blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card);border-radius:0 8px 8px 0}
-.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:36px;max-width:1180px;margin:0 auto;padding:26px 22px 60px}
-aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;font-size:14.5px}
-aside a{display:block;padding:4px 10px;border-radius:7px;color:var(--fg)}aside a.on{background:var(--card);color:var(--accent);font-weight:700}
-aside .sub a{font-size:13px;padding-left:22px;color:var(--mute)}
-main.doc h1{margin-top:0;font-size:32px}main.doc h2{margin-top:36px;padding-top:8px;border-top:1px solid var(--line)}
-.api{margin:22px 0}.api h3{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:16px}.api h3 code{white-space:normal;overflow-wrap:anywhere}main.doc p,main.doc li{overflow-wrap:anywhere}.api .ret{color:var(--mute);background:none}
-.diagram{margin:18px 0;max-width:520px;color:var(--fg)}.diagram svg{width:100%;height:auto}
-.hero{max-width:980px;margin:0 auto;padding:60px 22px 30px;display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}
-.hero h1{font-size:46px;line-height:1.1;margin:0 0 14px}.hero p.lead{font-size:19px;color:var(--mute)}
-.btn{display:inline-block;padding:9px 16px;border-radius:9px;font-weight:700;border:1px solid var(--line);color:var(--fg);margin:4px 8px 4px 0}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.cards{max-width:980px;margin:0 auto;padding:10px 22px 30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--mute);font-size:14.5px}
-.wide{max-width:980px;margin:0 auto;padding:0 22px 40px}footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var(--mute);font-size:13px}
-.menu{display:none}
-@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:6px}.hero{grid-template-columns:1fr;padding-top:34px}.hero h1{font-size:36px}
-header nav{display:none}header nav.open{display:flex;position:absolute;top:56px;right:10px;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 16px}.menu{display:block;margin-left:auto;background:none;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:4px 10px;font-size:18px}}</style></head><body>
-<header><a class="brand" href="../index.html"><img src="../corvax-256.png" alt="">CORVAX</a>
-<button class="menu" onclick="document.querySelector('header nav').classList.toggle('open')" aria-label="Menu">☰</button>
-<nav><a href="../docs/overview.html" class="on">Docs</a><a href="https://github.com/sloev/CORVAX">GitHub</a><a href="https://www.npmjs.com/package/@sloev/corvax">npm</a><a href="https://crates.io/crates/corvax">crates.io</a></nav></header>
-<div class="layout"><aside><a href="overview.html" class="on">Overview</a><div class="sub"><a href="#the-ideas">The ideas</a><a href="#where-to-start">Where to start</a></div><a href="start.html">Getting started</a><a href="api.html">JavaScript API</a><a href="rust.html">Rust</a><a href="messaging.html">Topics and post boxes</a><a href="node.html">Run a node</a><a href="apps.html">Apps</a><a href="protocol.html">Protocol (SPEC)</a><a href="design.html">Design notes</a></aside><main class="doc"><h1 id="overview">Overview</h1>
-<p>CORVAX lets people and programs <b>find each other by a key or a topic</b> and <b>talk directly</b>, from any runtime: browsers, Node, Bun, Deno, Rust (desktops, servers, ESP32) and small native apps. No account, and no central server required.</p>
-<figure class="diagram"><svg viewBox="0 0 320 128" role="img" aria-label="Peers find and signal each other through an anchor, then talk directly over WebRTC">
-<g fill="none" stroke="currentColor" stroke-width="1.2"><rect x="115" y="6" width="90" height="28" rx="8"/><rect x="8" y="92" width="92" height="28" rx="8"/><rect x="220" y="92" width="92" height="28" rx="8"/>
-<path d="M54 92 L140 34 M266 92 L180 34" stroke-dasharray="4 4" opacity=".6"/><path d="M100 106 H220" stroke="var(--accent)" stroke-width="2"/></g>
-<g fill="currentColor" font-size="11" text-anchor="middle"><text x="160" y="24">Anchor</text><text x="54" y="110">Peer A</text><text x="266" y="110">Peer B</text>
-<text x="160" y="64" font-size="9.5" opacity=".7">find + signal</text><text x="160" y="100" font-size="9.5" fill="var(--accent)">WebRTC DataChannel</text>
-<text x="160" y="122" font-size="9" opacity=".7">direct, or relayed by a peer</text></g></svg></figure>
-<h2 id="the-ideas">The ideas</h2>
-<ul><li><b>Addresses are keys.</b> Your address is an Ed25519 public key (52 characters), made on your device from a 32-byte seed. Nothing to register, and it never expires.</li><li><b>Anchors only introduce.</b> An anchor is an ordinary peer that strangers can reach (UDP and HTTP on one port, or HTTPS only, like the Cloudflare Worker). It keeps your <b>Beacon</b> (a small signed record: how to reach you), an <b>inbox</b> for messages to you, <b>post boxes</b> for when you're offline, and <b>topic</b> records. Anyone can run one, none is trusted: everything it holds is signed by its owner and checked by its reader.</li><li><b>Messages are sealed.</b> End-to-end encrypted (X25519 + AES-GCM) and signed (Ed25519). Anchors see only that some message waits for some address.</li><li><b>Connections are direct.</b> Two peers signal through messages and open a WebRTC DataChannel: direct when possible, otherwise relayed by another peer (never by the anchor's data path).</li><li><b>Topics</b> are leased, signed presence (&quot;I'm in <i>chess</i> for the next 10 minutes&quot;) plus short best-effort broadcasts.</li><li><b>It heals itself.</b> Every peer does for its connected peers what an anchor does, remembers the anchors and peers it meets, and keeps a few links to them, so the network keeps working when anchors go away.</li></ul>
-<h2 id="where-to-start">Where to start</h2>
-<div class="table"><table><thead><tr><th>You want to…</th><th>Read</th></tr></thead><tbody><tr><td>use CORVAX in a web page or Node app</td><td><a href="start.html">Getting started</a>, then the <a href="api.html">JavaScript API</a></td></tr><tr><td>use it from Rust (or an ESP32)</td><td><a href="rust.html">Rust</a></td></tr><tr><td>reach peers that are offline, find peers by topic</td><td><a href="messaging.html">Topics and post boxes</a></td></tr><tr><td>run a node or an anchor</td><td><a href="node.html">Run a node</a></td></tr><tr><td>get the desktop or Android app</td><td><a href="apps.html">Apps</a></td></tr><tr><td>implement CORVAX in another language</td><td><a href="protocol.html">Protocol</a> and the test vectors (<code>test/vectors.json</code>)</td></tr></tbody></table></div></main></div>
-<footer>CORVAX · MIT · <a href="https://github.com/sloev/CORVAX">github.com/sloev/CORVAX</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></footer>
-</body></html>
+<html lang="en"><meta charset="utf-8"><title>CORVAX</title>
+<meta http-equiv="refresh" content="0; url=https://corvax.sloev.workers.dev/#docs/overview"><link rel="canonical" href="https://corvax.sloev.workers.dev/#docs/overview">
+<script>location.replace("https://corvax.sloev.workers.dev/#docs/overview")</script>
+<p>CORVAX lives at <a href="https://corvax.sloev.workers.dev/#docs/overview">https://corvax.sloev.workers.dev/#docs/overview</a>.</p>
