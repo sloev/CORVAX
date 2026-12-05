@@ -229,7 +229,7 @@ export class Peer {
   // Keep 2 working inboxes: drop ones whose polls keep failing, take new ones, and tell the world.
   #rehome () {
     const alive = this.inboxes.filter(ib => (ib.fails || 0) < 3)
-    const next = [...alive, ...this.#chooseInboxes().filter(n => !this.inboxes.some(ib => ib.entry.key === n.entry.key))].slice(0, 2)
+    const next = [...alive, ...this.#chooseInboxes().filter(n => !this.inboxes.some(ib => ib.entry?.key === n.entry?.key))].slice(0, 2)
     const added = next.filter(n => !this.inboxes.includes(n))
     if (!added.length && next.length === this.inboxes.length) return
     this.inboxes = next
@@ -260,7 +260,7 @@ export class Peer {
     return e.web || hostUrl(e)
   }
   #chooseInboxes () {
-    if (this.self) return [{ entry: this.book.get(this.self.key), url: this.self.url }]
+    if (this.self) return [{ entry: this.book.get(this.self.key) || parseLine(this.self.line), url: this.self.url }]   // not in our own book yet right after promotion
     const local = this.local && this.book.get(this.local), pick = local?.verified && this.urlOf(local) ? [local] : []
     // Among the good anchors (within 20 points of the best), take the ones closest to our own key: every peer
     // gets a stable choice, and peers spread over all good anchors instead of piling onto the top two.
