@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.view.View
@@ -28,6 +30,8 @@ import kotlin.concurrent.thread
  * node serves. First run: ask for notifications and nearby devices, offer to skip battery optimisation, start the node.
  */
 class MainActivity : Activity() {
+    private var picked: ValueCallback<Array<Uri>>? = null                       // a page's <input type=file> waiting for files
+
     @SuppressLint("SetJavaScriptEnabled", "BatteryLife")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -50,7 +54,26 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) v.postDelayed({ v.reload() }, 1500) }
+                // The app shows only the node's homepage (which holds window.CorvaxFiles); other links open in the browser.
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                    if (r.url.host == "127.0.0.1" && r.url.port == 4799) return false
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, r.url)) }
+                    return true
+                }
             }
+            // FILES: choosing files to send (the system picker, several at once)
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(v: WebView, callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+                    picked?.onReceiveValue(null)
+                    picked = callback
+                    val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+                    }
+                    return runCatching { startActivityForResult(Intent.createChooser(pick, "Choose files"), PICK); true }.getOrElse { picked = null; false }
+                }
+            }
+            addJavascriptInterface(Files(this@MainActivity), "CorvaxFiles")      // FILES: received files go to Downloads
             visibility = View.GONE
         }
         val title = TextView(this).apply { textSize = 18f; setPadding(32, 32, 32, 8); text = "Starting your CORVAX node…" }
@@ -71,8 +94,19 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request != PICK) return super.onActivityResult(request, result, data)
+        val uris = if (result != RESULT_OK || data == null) null
+            else data.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } } ?: data.data?.let { arrayOf(it) }
+        picked?.onReceiveValue(uris)
+        picked = null
+    }
+
     private fun up() = runCatching { Socket().use { it.connect(InetSocketAddress("127.0.0.1", 4799), 300) }; true }.getOrDefault(false)
     private fun share() = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "CORVAX log"); putExtra(Intent.EXTRA_TEXT, Trace.text().takeLast(90_000))
     }, "Share CORVAX log"))
+
+    private companion object { const val PICK = 7 }
 }

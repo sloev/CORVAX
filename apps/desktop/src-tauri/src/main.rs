@@ -192,6 +192,15 @@ fn node_ready(app: AppHandle, args: Ready) {
     }
 }
 
+// <dir>/<name>, or <dir>/<stem> (2).<ext> … when that exists. Only the file name of what the page suggested is used.
+fn unused(dir: &std::path::Path, suggested: &std::path::Path) -> std::path::PathBuf {
+    let name = suggested.file_name().map(|n| n.to_string_lossy().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| "download".into());
+    let first = dir.join(&name);
+    if !first.exists() { return first }
+    let (stem, ext) = match name.rsplit_once('.') { Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")), _ => (name.clone(), String::new()) };
+    (2..10_000).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|p| !p.exists()).unwrap_or(first)
+}
+
 // macOS would otherwise nap the hidden window and stall the node's timers.
 #[cfg(target_os = "macos")]
 fn keep_awake() {
@@ -211,6 +220,18 @@ fn main() {
         .manage(Arc::new(Host::default()))
         .invoke_handler(tauri::generate_handler![udp_bind, udp_send, udp_close, http_listen, http_respond, http_close, ws_send, ws_close, kv_get, kv_set, dns_txt, node_ready])
         .setup(|app| {
+            // The UI: the node's own homepage. Built here (not in tauri.conf.json) for its download handler: files
+            // received in FILES are saved to the Downloads folder, never over an existing file.
+            let downloads = app.path().download_dir().ok();
+            tauri::WebviewWindowBuilder::new(app, "ui", tauri::WebviewUrl::App("starting.html".into()))
+                .title("CORVAX").inner_size(760.0, 900.0).visible(false)
+                .on_download(move |_, event| {
+                    if let tauri::webview::DownloadEvent::Requested { destination, .. } = event {
+                        if let Some(dir) = &downloads { *destination = unused(dir, destination); }
+                    }
+                    true
+                })
+                .build()?;
             let open = MenuItem::with_id(app, "open", "Open CORVAX", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             TrayIconBuilder::with_id("main").menu(&Menu::with_items(app, &[&open, &quit])?)

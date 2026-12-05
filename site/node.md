@@ -4,6 +4,8 @@
 npx @sloev/corvax node                     # becomes an anchor when strangers can reach UDP+TCP 4799
 npx @sloev/corvax anchor --public-host IP  # the first anchors of a network
 npx @sloev/corvax anchors                  # print the anchor book
+npx @sloev/corvax send <file|dir>          # offer files (see Files)
+npx @sloev/corvax get <address> [dir]      # fetch them
 ```
 
 - **Apps on the same device** find a node at `http://127.0.0.1:4799` by themselves and use it first (native runtimes
