@@ -64,6 +64,9 @@ jobs:
           V=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").${{ github.run_number }}
           echo "V=$V" >> "$GITHUB_ENV"
           npm version "$V" --no-git-tag-version
+          echo "// The released version of this library. CI writes it when it releases (and commits it back), so the npm package,
+          // the bundles and every anchor's homepage say which release they are.
+          export const VERSION = '$V'" | sed 's/^ *//' > src/version.js
           node scripts/anchors.js bake          # ship the anchors.txt lines that answer right now
           CORVAX_VERSION=$V npm run build
           npm pack
@@ -75,6 +78,13 @@ jobs:
             --notes "npm i @sloev/corvax@$V · import { Peer } from 'https://cdn.jsdelivr.net/npm/@sloev/corvax@$V/dist/corvax.min.js'"
           gh release list --limit 100 --json tagName,createdAt -q 'map(select(.tagName | startswith("v"))) | sort_by(.createdAt) | reverse | .[10:][].tagName' |
             xargs -r -n1 gh release delete --yes --cleanup-tag
+      - name: Commit the version back (anchors deployed from main then show it)
+        continue-on-error: true
+        run: |
+          cp src/version.js "$RUNNER_TEMP/version.js"
+          git fetch -q origin main && git checkout -q -f FETCH_HEAD && cp "$RUNNER_TEMP/version.js" src/version.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "v$V" src/version.js && git push origin HEAD:main || true
+          git checkout -q -f "$GITHUB_SHA"
       - name: Publish to npm
         continue-on-error: true          # until npm is set up, releases still happen
         env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
