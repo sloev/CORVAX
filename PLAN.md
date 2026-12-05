@@ -18,12 +18,13 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 9. **One codebase, many hosts:** the JS core everywhere; a host supplies sockets (SPEC §11). Apps on this device find the local node.
 10. **Local radios (apps):** BLE and Wi-Fi Direct between nearby devices (SPEC §12).
 12. **Routing and store-carry-forward:** messages cross ≤ 4 hops of connected peers on demand; kept messages wait and travel with peers until they arrive (SPEC §13–14).
+13. **Files:** any size, pulled in 1 MiB blocks over a connection of their own, hashed and written in place, resumed, relayed when they must be (SPEC §15).
 11. **Mesh services:** every peer is a small anchor for the peers connected to it: Beacons, anchor lists, message passing, topic storage. Links can be made by hand, with no anchor at all (SPEC §13).
 
 **One kind of peer.** An anchor is a peer that is publicly reachable and expected to stay online. Nothing else distinguishes it.
 
 **Never in scope:**
-- anything on top of a DataChannel
+- anything on top of a DataChannel, except files (SPEC §15): the one bulk transfer everyone otherwise writes badly themselves
 - rooms, history, group encryption; durable messaging beyond kept messages (≤ 7 days, ≤ 4 KB, best effort)
 - gossip beyond bounded broadcast, routing beyond 4 hops or with idle announcements, reputation, incentives, telemetry, central services
 - our own WebRTC stack, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay`
@@ -58,6 +59,10 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | Kept messages: sender-chosen expiry inside the seal; spray to ≤ 3 peers, ≤ 4 hops | Delivery without both ends online or any server; carriers learn only recipient and expiry; bounded load |
 | `presence()` helps the mesh by default (`help: false` opts out) | Every open page strengthens the network |
 | Inbox polls and relay hellos name the anchor (v 2) | A poll or hello can't be replayed elsewhere, an ack can't be forged |
+| Files: the receiver pulls 1 MiB blocks; the sender hashes each on the way out; sinks write in place | Memory stays flat at any size (2 GB measured: 169 MB RSS for both peers and an anchor in one process); resume, relay → direct moves and relay pacing all fall out of "ask for what's missing"; the link is ready at once (no pass over the file first) |
+| Files on a connection of their own (`ap: "cxf"`), not the app's | A page that shares files and chats keeps the two apart; plain `accept()` never sees file connections |
+| `connect()` publishes the caller first | The answer travels to the caller's inboxes; an unpublished caller only ever saw "no-answer" |
+| Next for files: receivers serve blocks they hold (topic `cxf:<id>`, signed hash segments) | More receivers, more upload; the sender can leave once one full copy exists |
 
 ## One-shot plan v1.1
 
@@ -84,6 +89,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - [x] **Helpers:** `presence(onCount)` (a live visitor counter in one call) and `room(name, onMessage)` (topic chat), in `src/kit.js`
 - [x] **Live presence counter:** the homepage counts its viewers on topic `corvax-worker-home`: per-tab key, 2-min lease, pre-signed withdrawal sent on hide/close, live via one watch poll, no Beacon, inbox or WebRTC links
 - [x] **Community anchors:** "Add an anchor" issue form → live `cx_hi` check commented on the issue → a maintainer's `accepted` label appends it to `anchors.txt`; each release bakes the lines that answer into `src/anchors.js`
+- [x] **Files** (`test/file.test.js`, Chromium in `test/browser.test.js`): several files and empty ones, a dropped connection resumed, relayed then moved to direct, a folder saved with its paths and resumed after a restart, offsets past 4 GB, a file changing while shared; 64 MB tab to tab into OPFS. 2 GB disk to disk byte-identical with flat memory. `corvax send` / `corvax get`
 - [x] **Public anchor** `https://corvax.sloev.workers.dev` (Cloudflare Worker, `worker/`): `test/worker-check.js` passes live; topic records persist in SQLite across evictions; zero-config peers bootstrap from it; its Beacons reach Mainline via the pkarr relay
 - [ ] Firefox and WebKit (CI, run by hand), real Safari
 - [ ] Two browsers on two real networks

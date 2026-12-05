@@ -47,7 +47,11 @@ const feed = []                                                                 
 const seen = new Map()                                                                      // address -> last time heard from
 const chans = new Map()                                                                     // address -> open DataChannel
 const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname)   // allow LAN anchors
-const route = () => { const [v, page, at] = location.hash.slice(1).split('/'); return { view: ['docs', 'app', 'stats'].includes(v) ? v : 'home', page: page || 'overview', at } }
+const route = () => {
+  const [v, page, at] = location.hash.slice(1).split('/')
+  if (v.startsWith('files')) return { view: 'files', page: '', at: v.split('=')[1] || '' }          // #files=<address>: fetch what it shares
+  return { view: ['docs', 'app', 'stats'].includes(v) ? v : 'home', page: page || 'overview', at }
+}
 const ui = { ...route(), tab: 'home', peer: null, chat: null, status: 'offline', found: null }
 let me
 const nameOf = a => a === me?.address ? 'You' : app.contacts[a]?.name || short(a)
@@ -155,9 +159,9 @@ function render () {
   queueMicrotask(() => {
     renderQueued = false
     const focus = document.activeElement?.dataset?.keep, value = focus && document.activeElement.value
-    seg.replaceChildren(...['docs', 'app', 'stats'].map(v => h('a', { href: `#${v}`, 'aria-pressed': String(ui.view === v) }, v.toUpperCase())))
+    seg.replaceChildren(...['docs', 'app', 'files', 'stats'].map(v => h('a', { href: `#${v}`, 'aria-pressed': String(ui.view === v) }, v.toUpperCase())))
     document.body.classList.toggle('wide', ui.view === 'docs')
-    main.replaceChildren(ui.view === 'home' ? landing() : ui.view === 'docs' ? docsView() : ui.view === 'stats' ? stats() : me ? appView() : start())
+    main.replaceChildren(ui.view === 'home' ? landing() : ui.view === 'docs' ? docsView() : ui.view === 'stats' ? stats() : ui.view === 'files' ? filesView() : me ? appView() : start())
     if (focus) { const el = main.querySelector(`[data-keep="${focus}"]`); if (el) { el.value = value; el.focus() } }
   })
 }
@@ -396,6 +400,125 @@ function chat (a) {
     h('form', { class: 'row', onsubmit: e => { e.preventDefault(); send() } }, text, h('button', { class: 'btn primary' }, 'Send')))
 }
 
+// ---- FILES ------------------------------------------------------------------------------------
+// Send and receive files of any size (SPEC §15), straight between devices. This tab gets a fresh identity for it (the
+// link is its address), so it works without going online and the link says nothing about you. Native apps save
+// through their host (window.CorvaxFiles) when the webview can't download.
+const fx = { pick: [], offer: null, recv: new Map(), in: null, last: 0 }
+let fpeerP = null
+const fpeer = () => fpeerP ||= import('./index.js').then(m => m.Peer.create({ allowPrivate: local, local: !!app.useLocal, mesh: 0, carry: false })).catch(e => { fpeerP = null; throw e })
+const mb = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`
+const soon = () => { const now = Date.now(); if (now - fx.last > 250) { fx.last = now; render() } else setTimeout(render, 260) }
+const bar = (part, all) => h('progress', { max: 1, value: all ? part / all : 1, style: 'width:100%' })
+function b64big (bytes) {                                                      // 1 MiB at a time over a JS bridge
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768))
+  return btoa(s)
+}
+const hostSink = f => {
+  const id = window.CorvaxFiles.open(f.path || f.name, f.type || '', f.size)
+  if (!id) throw new Error('could not create the file')
+  return { write: (pos, b) => { if (!window.CorvaxFiles.write(id, pos, b64big(b))) throw new Error('write failed') }, close: () => window.CorvaxFiles.close(id), abort: () => window.CorvaxFiles.abort(id) }
+}
+
+function filesView () {
+  if (ui.at && fx.in?.address !== ui.at && !fx.in?.busy) openIncoming(ui.at)
+  return h('section', {}, fx.in && incomingView(), (!fx.in || fx.offer) && sendView(), !fx.in && h('div', {},
+    h('h2', {}, 'Receive'),
+    h('form', { class: 'row', onsubmit: e => { e.preventDefault(); const v = e.target.elements.a.value.trim().replace(/^.*[#=]/, ''); if (v) location.hash = `files=${v}` } },
+      h('input', { name: 'a', placeholder: 'Link or address', 'data-keep': 'fget', 'aria-label': 'Link or address' }), h('button', { class: 'btn' }, 'Open'))),
+    h('p', { class: 'small mute' }, 'Files go straight between the two devices over an encrypted peer-to-peer connection, relayed by another peer only when no direct line can be made. Nothing is uploaded; the sender must stay online until it is done. A direct connection shows each side the other\'s IP address. ', h('a', { href: '#docs/files' }, 'How it works')))
+}
+
+function sendView () {
+  if (fx.offer) {
+    const link = `${location.origin}/#files=${fx.offer.address}`
+    return h('div', {},
+      h('h2', {}, `Sharing ${fx.pick.length} file${fx.pick.length === 1 ? '' : 's'} · ${mb(fx.pick.reduce((n, f) => n + f.size, 0))}`),
+      h('div', { class: 'row' }, h('input', { value: link, readonly: true, 'aria-label': 'Link', onclick: e => e.target.select() }), h('button', { class: 'btn primary', onclick: () => copy(link, 'Link') }, 'Copy link')),
+      h('p', { class: 'small mute' }, 'Send this link. Keep this page open while people download.'),
+      fx.recv.size ? h('ul', { class: 'list' }, [...fx.recv.values()].map(r => h('li', {}, h('div', { class: 'main' },
+        h('div', {}, `${short(r.from)} · ${r.kind === 'direct' ? 'direct' : 'relayed'}${r.left ? ' · left' : ''}`), bar(r.sent, r.total), h('div', { class: 'sub' }, `${mb(r.sent)} sent`)))))
+        : h('p', { class: 'mute small' }, 'Nobody has opened the link yet.'),
+      h('button', { class: 'back', style: 'color:var(--bad)', onclick: () => { fx.offer.close(); fx.offer = null; fx.recv.clear(); fx.pick = []; render() } }, 'Stop sharing'))
+  }
+  const input = h('input', { type: 'file', multiple: true, hidden: true, onchange: e => add(e.target.files) })
+  const dir = h('input', { type: 'file', webkitdirectory: true, hidden: true, onchange: e => add(e.target.files) })
+  const add = list => { for (const f of list) if (!fx.pick.some(x => x.name === f.name && x.size === f.size && (x.webkitRelativePath || '') === (f.webkitRelativePath || ''))) fx.pick.push(f); render() }
+  const drop = h('div', { class: 'card', role: 'button', tabindex: 0, style: 'text-align:center;padding:2rem 1rem;cursor:pointer;border-style:dashed',
+    onclick: () => input.click(), onkeydown: e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), input.click()),
+    ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); add(e.dataTransfer.files) } },
+  h('b', {}, 'Drop files here'), h('span', {}, 'or tap to choose · any size'))
+  return h('div', {},
+    h('h2', {}, 'Send'), drop, input, dir,
+    h('div', { class: 'row' }, h('button', { class: 'back', onclick: () => dir.click() }, 'Choose a folder instead')),
+    fx.pick.length > 0 && h('ul', { class: 'list' }, fx.pick.map((f, i) => h('li', {}, h('div', { class: 'main' }, h('div', {}, f.webkitRelativePath || f.name), h('div', { class: 'sub' }, mb(f.size))),
+      h('button', { class: 'back', 'aria-label': `Remove ${f.name}`, onclick: () => { fx.pick.splice(i, 1); render() } }, '✕')))),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: !fx.pick.length || fx.starting, onclick: attempt(async () => {
+      fx.starting = true; render()
+      try {
+        const p = await fpeer()
+        await p.publish()
+        const o = p.share(fx.pick, {
+          onconnect: e => { fx.recv.set(e.from, { from: e.from, kind: e.kind, sent: 0, total: e.total }); render() },
+          onprogress: e => { Object.assign(fx.recv.get(e.from) || {}, { sent: e.sent }); soon() },
+          onclose: e => { const r = fx.recv.get(e.from); if (r) r.left = true; render() }
+        })
+        fx.offer = { address: p.address, close: () => o.close() }
+      } finally { fx.starting = false }
+    }) }, fx.starting ? 'Opening…' : 'Make link')))
+}
+
+async function openIncoming (address) {
+  if (!/^[a-z0-9]{52}$/.test(address)) { fx.in = { address, error: 'That is not a CORVAX link or address.' }; return render() }
+  fx.in?.t?.close()
+  fx.in = { address, busy: true, state: 'Finding the sender…' }
+  render()
+  try {
+    const p = await fpeer(), mine = fx.in
+    const t = await p.files(address, {
+      onstate: e => { if (fx.in === mine) { mine.state = e.connected ? (e.kind === 'direct' ? 'Connected directly' : 'Connected through a relay (slower); trying for a direct line') : 'Connection lost, reconnecting…'; render() } },
+      onprogress: e => { if (fx.in === mine) { mine.p = e; soon() } }
+    })
+    if (fx.in?.address !== address) return t.close()
+    Object.assign(fx.in, { t, busy: false, state: t.kind === 'direct' ? 'Connected directly' : 'Connected through a relay (slower)' })
+  } catch (e) {
+    if (fx.in?.address === address) Object.assign(fx.in, { busy: false, error: `Couldn't reach the sender. They may have closed their page. (${e.code || e.message})` })
+  }
+  render()
+}
+
+function incomingView () {
+  const x = fx.in, t = x.t
+  const close = () => { t?.close(); fx.in = null; history.replaceState(null, '', '#files'); ui.at = ''; render() }
+  if (!t) return h('div', {}, h('h2', {}, 'Receive'), h('p', { class: x.error ? 'small' : 'mute' }, x.error || x.state), x.error && h('button', { class: 'back', onclick: close }, 'Close'))
+  const total = t.files.reduce((n, f) => n + f.size, 0), p = x.p
+  const save = attempt(async () => {
+    const many = t.files.length > 1, { sinks, download } = await import('./index.js')
+    let sinkFor = null, handed = true
+    try {                                                                     // write straight to where the user wants it
+      if (window.CorvaxFiles) sinkFor = hostSink                              // native app: its host writes to Downloads
+      else if (many && globalThis.showDirectoryPicker) sinkFor = await sinks.folder()
+      else if (!many && globalThis.showSaveFilePicker) { const s = await sinks.pick(t.files[0]); sinkFor = () => s }
+    } catch (e) { if (e.name === 'AbortError') return }                       // cancelled: nothing to do
+    if (!sinkFor) { sinkFor = sinks.auto; handed = false }                    // elsewhere: the browser's disk, then a download
+    x.saving = true; x.error = null; render()
+    try {
+      const out = await t.save(sinkFor)
+      if (!handed) out.forEach((f, i) => setTimeout(() => download(f, t.files[i].name), i * 400))
+      x.done = true; x.state = window.CorvaxFiles ? 'Saved to Downloads' : handed ? 'Saved' : 'Received · your browser is saving the files'
+    } catch (e) { x.error = `Stopped: ${e.message}` } finally { x.saving = false }
+  })
+  return h('div', {},
+    h('h2', {}, `Receive ${t.files.length} file${t.files.length === 1 ? '' : 's'} · ${mb(total)}`),
+    h('p', { class: 'small mute' }, x.state),
+    h('ul', { class: 'list' }, t.files.slice(0, 200).map(f => h('li', {}, h('div', { class: 'main' }, h('div', {}, f.path || f.name), h('div', { class: 'sub' }, mb(f.size)))))),
+    t.files.length > 200 && h('p', { class: 'small mute' }, `and ${t.files.length - 200} more`),
+    (x.saving || x.done) && h('div', {}, bar(p?.got || 0, p?.total || total), h('p', { class: 'small mute' }, `${mb(p?.got || 0)} of ${mb(p?.total || total)}${p && !x.done ? ` · ${mb(p.rate)}/s` : ''}`)),
+    x.error && h('p', { class: 'small', style: 'color:var(--bad)' }, x.error),
+    h('div', { class: 'row' }, !x.done && h('button', { class: 'btn primary', disabled: x.saving, onclick: save }, x.saving ? 'Receiving…' : 'Save files'), h('button', { class: 'btn', onclick: close }, x.done ? 'Done' : 'Cancel')))
+}
+
 // ---- DOX --------------------------------------------------------------------------------------
 // The one way to load CORVAX in a browser, used in every doc: the newest 0.1.x release from npm, minified.
 const CDN = 'https://cdn.jsdelivr.net/npm/@sloev/corvax@0.1/dist/corvax.min.js'
@@ -470,7 +593,7 @@ await me.send(address, { hello: 'there' })
 
 // they are offline: keep it for a day
 await me.send(address, 'see you friday', { keep: 86400e3 })`],
-  [['me.accept(fn) → off()', 'me.connect(address, { timeout, relay }?)', '  → Promise<{ channel, kind, via? }>'], 'Opens a WebRTC DataChannel: direct when possible, otherwise relayed by another peer (kind "peer", still end-to-end encrypted). The other side must call accept. A direct connection reveals your IP address to that peer.',
+  [['me.accept(fn, { protocol }?) → off()', 'me.connect(address, { timeout, relay, protocol }?)', '  → Promise<{ channel, kind, via? }>'], 'Opens a WebRTC DataChannel: direct when possible, otherwise relayed by another peer (kind "peer", still end-to-end encrypted). The other side must call accept. connect() publishes your address first if you have not, since the answer comes back through it. A protocol name keeps a kind of connection apart: accept(fn, { protocol }) gets only connections opened with that protocol, and a plain accept() never sees them. A direct connection reveals your IP address to that peer.',
 `// on the receiving side
 me.accept(({ from, channel }) => {
   channel.onmessage = e => channel.send('echo: ' + e.data)
@@ -480,6 +603,21 @@ me.accept(({ from, channel }) => {
 const { channel, kind } = await me.connect(address)
 channel.onmessage = e => console.log(e.data)
 channel.send('hi')   // already open when connect() resolves`],
+  [['me.share(files, { onconnect, onprogress, onclose }?)', '  → { files, receivers, close() }'], 'Offers files of any size to whoever connects: File objects in browsers, fileSource(path) or fileSources(dir) from "@sloev/corvax/file-node" elsewhere. Nothing is read until a receiver asks: each 1 MiB block is read, hashed (SHA-256) and streamed as it is requested. Relayed connections are paced to stay within relay limits. Files go peer to peer; only the two signalling messages pass through an anchor. Keep the sharing page or process running while people download.',
+`const offer = me.share(input.files, {
+  onprogress: e => console.log(e.from, e.sent, e.total)
+})
+link.href = '#files=' + me.address
+// later
+offer.close()`],
+  [['me.files(address, { onprogress, onstate }?)', '  → Promise<{ files, kind, save(sinkFor, { only }?), close() }>', 'sinks.auto · sinks.opfs · sinks.memory', 'sinks.pick(file) · sinks.folder() · download(blob, name)'], 'Connects to a peer that shares files and reads its list. save() pulls the blocks, checks each against its hash and hands it to a sink, which writes it where it belongs, so memory stays flat for any file size. If the connection drops, the transfer reconnects and fetches only the blocks still missing. A relayed transfer moves to a direct connection as soon as one opens. Sinks: auto (OPFS when there is room, else memory), opfs (the browser\'s private disk; resumes after a reload), pick and folder (Chromium: straight into a file or folder the user picks; call them from a click), memory (small files). Outside browsers, toDirectory(dir) from "@sloev/corvax/file-node" also resumes after a restart.',
+`const t = await me.files(address, {
+  onprogress: e => bar.value = e.got / e.total
+})
+console.log(t.files)            // [{ name, path, size, type }]
+const saved = await t.save(sinks.auto)
+saved.forEach((f, i) => download(f, t.files[i].name))
+t.close()`],
   [['me.topic(name) → Promise<Topic>'], 'A topic is any name (1–200 bytes, normalized for case and spaces). Nobody owns it.',
 `const chess = await me.topic('Chess')   // same as 'chess'`],
   [['topic.publish({ lease, beacon }?) → Promise<{ stored }>', 'topic.unpublish()'], 'Announces you in the topic with a signed lease on 5 storage peers (default and maximum 10 minutes, renewed at half). unpublish withdraws it at once; in browsers that also happens when the page closes. beacon: false means presence only: nobody can connect to you.',
@@ -528,7 +666,7 @@ const { channel } = await invite.accept(codeFromBob)`],
 const text = await me.envelope(bob, { hi: 'on paper' })
 
 // Bob, later
-await me.receive(text)`],
+await me.files(text)`],
   [['Errors'], 'Failures are CorvaxError with a code: no-anchor, not-found, timeout, no-answer, ice-failed, no-relay, busy, no-storage, not-published, too-large, rate-limited, no-webrtc, bad-code, unsupported, closed.',
 `try {
   await me.connect(address)

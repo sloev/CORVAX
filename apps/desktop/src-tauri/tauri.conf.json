@@ -15,14 +15,6 @@
         "width": 10,
         "height": 10,
         "additionalBrowserArgs": "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
-      },
-      {
-        "label": "ui",
-        "title": "CORVAX",
-        "url": "starting.html",
-        "visible": false,
-        "width": 760,
-        "height": 900
       }
     ],
     "withGlobalTauri": true,

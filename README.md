@@ -76,6 +76,17 @@ A whole page with a live visitor counter (open it in two tabs):
 
 And a chat room: `const chat = await room('my-chat', (body, from) => …)`, then `chat.send({ text: 'hi' })`.
 
+### Files of any size
+
+```js
+const offer = me.share(input.files)                  // browsers: File objects; elsewhere fileSources(path)
+// the other side, with your address:
+const t = await me.files(address)                  // t.files: [{ name, path, size, type }]
+const [file] = await t.save(sinks.auto)              // streamed to disk (OPFS), checked block by block
+```
+
+Files go peer to peer in 1 MiB blocks that the receiver asks for. The sender reads and hashes each block only when it is asked for, so a 3 GB file is shared at once and never held in memory. The receiver writes each checked block in place (the browser's private disk, a file or folder you pick in Chromium, or a directory in Node). A dropped connection picks up where it stopped. A relayed transfer is paced for the relay and moves to a direct connection when one opens. From a terminal: `npx @sloev/corvax send movie.mkv` and `npx @sloev/corvax get <address> [dir]`.
+
 ### Trystero
 
 [Trystero](https://github.com/dmotz/trystero) rooms can signal over CORVAX instead of a relay server ([`@sloev/trystero-corvax`](trystero)):
@@ -120,6 +131,8 @@ Outside browsers, WebRTC comes from `werift` (an optional dependency); pass your
 npx @sloev/corvax node               # becomes an anchor when strangers can reach UDP+TCP 4799
 npx @sloev/corvax anchor --public-host IP   # the first anchors of a network
 npx @sloev/corvax anchors           # print the anchor book
+npx @sloev/corvax send <file|dir>   # offer files; prints the command to fetch them
+npx @sloev/corvax get <address> [dir]   # fetch them (resumes if stopped)
 ```
 
 Running a public anchor? [Add it](https://github.com/sloev/CORVAX/issues/new?template=add-anchor.yml) to [`anchors.txt`](anchors.txt): the issue checks it live, and every release ships the listed anchors that answer at release time (`node scripts/anchors.js check` checks the list by hand).

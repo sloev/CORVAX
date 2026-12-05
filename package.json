@@ -9,7 +9,8 @@
       "default": "./src/index.js"
     },
     "./min": "./dist/corvax.min.js",
-    "./anchor": "./src/anchor.js"
+    "./anchor": "./src/anchor.js",
+    "./file-node": "./src/file-node.js"
   },
   "bin": {
     "corvax": "bin/corvax.js"

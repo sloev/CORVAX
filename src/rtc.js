@@ -74,7 +74,7 @@ function register (peer, address, s) {
   return conn
 }
 
-export async function direct (peer, address, { timeout = 10000, purpose = 'app', tp } = {}) {
+export async function direct (peer, address, { timeout = 10000, purpose = 'app', tp, protocol } = {}) {
   if (!peer.RTC) throw fail('no-webrtc', 'no RTCPeerConnection available (pass one to Peer.create)')
   const beacon = await peer.resolve(address)
   if (!beacon) throw fail('not-found', `no record for ${address}`)
@@ -85,7 +85,7 @@ export async function direct (peer, address, { timeout = 10000, purpose = 'app',
   try {
     await s.pc.setLocalDescription(await s.pc.createOffer())
     await brief(s)
-    await peer.signal(address, { cx: 'offer', sid, sdp: s.pc.localDescription.sdp, p: purpose, v: 2, ...(tp && { tp }) }, beacon)
+    await peer.signal(address, { cx: 'offer', sid, sdp: s.pc.localDescription.sdp, p: purpose, v: 2, ...(tp && { tp }), ...(protocol && { ap: protocol }) }, beacon)
     const sdp = await withTimeout(answered, timeout, 'no-answer')
     await s.pc.setRemoteDescription({ type: 'answer', sdp })
     flush(s)
@@ -120,7 +120,8 @@ export async function onSignal (peer, from, body) {
   const purpose = ['relay', 'topic'].includes(body.p) ? body.p : 'app'
   const tp = purpose === 'topic' ? String(body.tp || '') : null
   const busy = () => peer.signal(from, { cx: 'busy', sid }).catch(() => {})
-  if (purpose === 'app' && !peer.acceptors.size) return                       // nobody is accepting
+  const ap = purpose === 'app' && body.ap ? String(body.ap).slice(0, 32) : null   // an app protocol, e.g. 'cxf' (files)
+  if (purpose === 'app' && !peer.takers(ap).length) return                    // nobody is accepting
   if (purpose === 'relay' && (!peer.relayFor || peer.conns.size >= peer.maxConns)) return busy()
   if (peer.blockDirect.has(from)) return
   if (purpose === 'topic' && !peer.topics.accept(from, tp)) return busy()     // reserves a neighbour slot
@@ -137,7 +138,7 @@ export async function onSignal (peer, from, body) {
   if (peer.abort?.signal.aborted) { try { s.pc.close() } catch {} return }   // closed while it was connecting
   const conn = register(peer, from, s)
   if (purpose === 'topic') return peer.topics.attach(from, tp, conn.app, 'direct')
-  if (purpose === 'app') for (const fn of peer.acceptors) fn({ from, channel: conn.app, pc: conn.pc, kind: 'direct' })
+  if (purpose === 'app') for (const fn of peer.takers(ap)) fn({ from, channel: conn.app, pc: conn.pc, kind: 'direct', protocol: ap })
 }
 
 // ---- by hand (SPEC §13) -------------------------------------------------------------------------

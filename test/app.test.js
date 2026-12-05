@@ -1,4 +1,4 @@
-// The homepage app as a person uses it: DOX/APP/STATS, identity, peers, messages, topics, updates, persistence.
+// The homepage app as a person uses it: landing page, DOCS/APP/FILES/STATS, identity, peers, messages, topics, updates, persistence.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -32,18 +32,21 @@ test(`homepage app (${name})`, { skip: !playwright && 'playwright not installed'
   await A.page.getByText('2 people here now').waitFor({ timeout: 10000 })
   const tab = (p, label) => p.getByRole('navigation').getByRole('button', { name: label }).click()
 
-  // header: inlined logo; DOX first for new visitors, the last view remembered across reloads
+  // header: inlined logo; the landing page first, then DOCS (API reference), STATS (known anchors) and back
   assert.match(await A.page.locator('header img').getAttribute('src'), /^data:image\/png;base64,/)
-  assert.equal(await A.page.getByRole('button', { name: 'DOX' }).getAttribute('aria-pressed'), 'true')
-  await A.page.getByRole('heading', { name: 'Technical documentation' }).waitFor()
-  assert.ok(await A.page.getByText('topic.broadcast(body)').count(), 'API reference')
-  assert.ok((await A.page.locator('article pre').last().textContent()).includes(a.line()), 'known anchors listed')
-  await A.page.getByRole('button', { name: 'STATS' }).click()
+  const view = (p, name) => p.locator('header').getByRole('link', { name, exact: true })
+  await A.page.getByRole('link', { name: 'Get started' }).waitFor()
+  await view(A.page, 'DOCS').click()
+  await A.page.locator('header a[aria-pressed=true]', { hasText: 'DOCS' }).waitFor()
+  await A.page.goto(A.page.url().replace(/#.*$/, '') + '#docs/api')
+  await A.page.getByText('topic.broadcast(body)').first().waitFor()
+  await view(A.page, 'STATS').click()
   await A.page.getByText('Peers listening').waitFor()
   await A.page.getByText('Go online in APP').waitFor()
+  assert.ok((await A.page.locator('pre.lines').last().textContent()).includes(a.line()), 'known anchors listed')
   await A.page.reload()
   await A.page.getByText('Peers listening').waitFor()
-  for (const p of [A.page, B.page]) await p.getByRole('button', { name: 'APP' }).click()
+  for (const p of [A.page, B.page]) await view(p, 'APP').click()
 
   // identities
   const live = async p => { await p.getByRole('button', { name: 'Create identity' }).click(); await p.getByRole('button', { name: 'Copy address' }).waitFor({ timeout: 15000 }); return p.evaluate(() => window.corvax.address) }
@@ -84,11 +87,12 @@ test(`homepage app (${name})`, { skip: !playwright && 'playwright not installed'
   await tab(B.page, 'Discover'); await B.page.getByText('chess', { exact: true }).waitFor()
   await tab(B.page, 'Peers'); await B.page.getByText(addrA.slice(0, 6)).first().waitFor()
 
-  // Forget (APP → Home) clears everything; a cleared browser starts on DOX again
+  // Forget (APP → Home, confirmed in our own dialog) clears everything: APP offers a new identity again
   await tab(B.page, 'Home')
   await B.page.getByRole('button', { name: 'Forget my identity' }).click()
-  await B.page.getByRole('heading', { name: 'Technical documentation' }).waitFor({ timeout: 10000 })
-  await B.page.getByRole('button', { name: 'APP' }).click()
+  await B.page.getByRole('dialog').getByRole('button', { name: 'Forget' }).click()
+  await B.page.waitForLoadState('load')
+  await view(B.page, 'APP').click()
   await B.page.getByRole('button', { name: 'Create identity' }).waitFor({ timeout: 10000 })
   assert.deepEqual([...A.errors, ...B.errors], [], 'no page errors')
 })

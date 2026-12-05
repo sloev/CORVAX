@@ -22,7 +22,7 @@ Messages go to the recipient's inbox anchors (from its Beacon). An inbox keeps a
   until it expires. It comes out with the recipient's next inbox poll, **even if the sender is offline by then**.
   Anchors that restart keep their post boxes (the Worker stores them in SQLite).
 
-Limits per recipient: 64 messages and 1 MB in post boxes; each message at most 16 KB sealed. Split bigger payloads.
+Limits per recipient: 64 messages and 1 MB in post boxes; each message at most 16 KB sealed. For anything bigger, send a file ([Files](files.md)).
 
 ```js
 await me.send(address, { report }, { keep: 3 * 86400e3 })   // inbox now, post box for 3 days, retried until receipted

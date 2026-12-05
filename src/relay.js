@@ -12,7 +12,7 @@ const known = (peer, a) => peer.conns.get(a) || peer.wsRelays?.get(a)
 const waiters = new Map()      // sid -> { resolve, reject } for A waiting on B's answer
 
 // A: ask B to meet through a third peer
-export async function via (peer, address, { timeout = 30000, purpose = 'app', tp } = {}) {
+export async function via (peer, address, { timeout = 30000, purpose = 'app', tp, protocol } = {}) {
   const beacon = await peer.resolve(address)
   if (!beacon) throw fail('not-found')
   const sid = b64(random(9)), eph = await ephemeral()
@@ -23,7 +23,7 @@ export async function via (peer, address, { timeout = 30000, purpose = 'app', tp
   const timer = setTimeout(() => waiters.get(sid)?.reject(fail('no-relay', 'no answer')), timeout)
   timer.unref?.()
   try {
-    await peer.signal(address, { cx: 'via?', sid, e: b64(eph.pub), via: list, p: purpose, ...(tp && { tp }) }, beacon)
+    await peer.signal(address, { cx: 'via?', sid, e: b64(eph.pub), via: list, p: purpose, ...(tp && { tp }), ...(protocol && { ap: protocol }) }, beacon)
     const r = await answer
     const conn = known(peer, r.c) || await connTo(peer, r.c).catch(() => wsTo(peer, r.c))
     const ch = await RelayChannel.create(peer, conn, sid, eph.priv, unb64(r.e), 'a')
@@ -74,7 +74,8 @@ export async function onSignal (peer, from, body) {
   if (body.cx === 'via-no') return waiters.get(sid)?.reject(fail('no-relay', 'peer found no common relay'))
   if (body.cx !== 'via?' || !Array.isArray(body.via)) return
   const tp = body.p === 'topic' ? String(body.tp || '') : null
-  if (!tp && !peer.acceptors.size) return
+  const ap = !tp && body.ap ? String(body.ap).slice(0, 32) : null
+  if (!tp && !peer.takers(ap).length) return
   if (tp && !peer.topics.accept(from, tp)) return peer.signal(from, { cx: 'via-no', sid }).catch(() => {})
   const list = body.via.map(String).filter(a => /^[a-z0-9]{52}$/.test(a) && a !== peer.address && a !== from).slice(0, 8)
   let c = list.find(a => known(peer, a))
@@ -87,7 +88,7 @@ export async function onSignal (peer, from, body) {
   conn.ctl.send(JSON.stringify({ cx: 'bridge', sid, to: from }))
   try { await ch.ready(30000) } catch { if (tp) peer.topics.release(from, tp); return ch.close() }
   if (tp) return peer.topics.attach(from, tp, ch, 'peer')
-  for (const fn of peer.acceptors) fn({ from, channel: ch, kind: 'peer', via: c })
+  for (const fn of peer.takers(ap)) fn({ from, channel: ch, kind: 'peer', via: c, protocol: ap })
 }
 
 // C (and endpoints): control channel traffic

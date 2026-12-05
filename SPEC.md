@@ -140,8 +140,9 @@ record = bencode { t: id, k: ed_pub, seq, exp, sig }    sig = Ed25519("cx-topic"
 Each connection is standard WebRTC with negotiated DataChannels id 0 (payload) and id 1 `cx` (control). Signalling uses messages (§2) sent to the inboxes in the callee's Beacon:
 
 ```
-{cx:"offer", sid, sdp, p: "app"|"relay"|"topic", tp?}   {cx:"answer", sid, sdp}   {cx:"busy", sid}   {cx:"cand", sid, c, m, i}
+{cx:"offer", sid, sdp, p: "app"|"relay"|"topic", tp?, ap?}   {cx:"answer", sid, sdp}   {cx:"busy", sid}   {cx:"cand", sid, c, m, i}
 ```
+`ap` (≤ 32 chars) names an app protocol on an `app` connection, e.g. `"cxf"` for files (§15). It is handed only to an acceptor of that protocol; a peer without one ignores the offer. `via?` (below) carries `ap` the same way. The offerer publishes its Beacon before offering, since the answer is sent to its inboxes.
 To keep traffic through anchors low: candidates found within 150 ms ride inside the offer/answer SDP, and later ones go out in batches every 150 ms as `{cx:"cand", sid, cs: [[c, m, i] ≤ 32]}` when the other side has v ≥ 2 (an offer says `v: 2` itself). Beacons are cached for 10 min and re-read once when sending fails.
 `sid` = b64(9 random bytes). `relay` and `topic` connections are not handed to the app. Direct attempts time out after 10 s.
 
@@ -271,3 +272,25 @@ A **kept message** is a message (§2) whose inner part also has `exp` (absolute 
 - **Carrying:** on meeting a peer (every new connection, and each minute), a peer delivers the parcels addressed to it and hands over copies of ≤ 8 others with `cx_carry`. Each parcel goes to ≤ 3 peers per carrier and ≤ 4 hops (`h`).
 - **Limits:** a carrier keeps ≤ 64 parcels (browsers) or 1024, ≤ 8 per recipient; when full, the soonest-expiring parcel of others makes room. `carry: false` carries for nobody. Parcels are saved like the rest of a peer's memory.
 - **Receipt:** the recipient answers a kept message with the message `{cx:"got", id}` to its sender, which then drops its copy. It ignores copies it has already seen until `exp`.
+
+## 15. Files
+
+Files of any size go over an `app` connection with `ap: "cxf"` (§7), direct or relayed. The receiver pulls; the sender reads, hashes and sends each block only when it is asked for. No file data passes through an anchor's inbox.
+
+```
+block      1 MiB (2^20 B) of a file; the last one may be shorter; an empty file has one empty block 0
+text       JSON control messages
+  S → R    {t:"m", v:1, files:[{name, path, size, type, mtime}] ≤ 10000}    manifest: on open, and in reply to {t:"hi"}
+  R → S    {t:"hi"}                                  ask for the manifest
+  R → S    {t:"w", f, b:[block index] ≤ 64}          want: queued in order (≤ 256 queued)
+  R → S    {t:"x"}                                   forget the queue
+  S → R    {t:"e", msg}                              the sender can't go on (e.g. a file changed on disk)
+binary     type 1 ‖ f u16 ‖ b u32 ‖ off u32 ‖ bytes  big-endian; type 1 = data at byte off of block b of file f,
+                                                     type 2 = SHA-256 of the whole block (32 B, off 0), after its data
+```
+
+- **Sender:** reads block `b` of file `f` when it is wanted, hashes it in the same pass, and sends it in chunks of `min(maxMessageSize, 256 KB) − 11` bytes on a direct connection, keeping ≤ 8 MB buffered; on a relayed one in chunks of ≤ 16 000 B, paced to ≤ 28 KB/s (under every relay limit in §8). Files are read in place, never loaded whole; a file whose size or modification time changed is refused with `e`.
+- **Receiver:** keeps ≤ 8 blocks in flight (2 relayed), checks each block against its hash (asks again on mismatch), and writes it at `b · 2^20` of the target. `path` is relative: readers drop empty, `.` and `..` parts and leading `/`.
+- **Resume:** a lost connection is reopened (backoff 1–15 s, for 2 min); the receiver asks for the blocks it still lacks. While relayed, the receiver tries a direct connection every 30 s and moves the remaining requests to it.
+- **Who may fetch:** anyone who knows the sender's address while it shares. Contents are protected in transit by the connection (DTLS, or the relay's end-to-end frames).
+

@@ -14,6 +14,7 @@ import * as relay from './relay.js'
 import baked, { sources as fallback } from './anchors.js'
 import { Topics } from './topics.js'
 import { TopicStore, serve } from './store.js'
+import * as files from './file.js'
 
 const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined'
 const REPUBLISH = 30 * 60e3
@@ -48,6 +49,7 @@ export class Peer {
     p.self = o.self || null                  // { key, line, url } when this peer is itself an anchor
     p.handlers = new Set()
     p.acceptors = new Set()
+    p.protocols = new Map()                  // app protocol (offer `ap`) -> acceptor, e.g. 'cxf' for file transfer
     p.seen = new Map()                       // message id -> time (replay protection)
     p.beacons = new Map()                    // address -> { beacon, t }
     p.held = new Map()                       // address -> signed Beacon record, served to neighbours (mesh)
@@ -538,16 +540,24 @@ export class Peer {
     }
   }
 
-  accept (fn) { this.acceptors.add(fn); return () => this.acceptors.delete(fn) }
+  // protocol: take only connections opened with that protocol (e.g. 'cxf', file transfer); without it, plain app connections.
+  accept (fn, { protocol } = {}) {
+    if (protocol) { this.protocols.set(protocol, fn); return () => this.protocols.get(protocol) === fn && this.protocols.delete(protocol) }
+    this.acceptors.add(fn); return () => this.acceptors.delete(fn)
+  }
+  // Who takes an incoming app connection: the protocol's acceptor, or the plain acceptors when there is no protocol.
+  takers (ap) { return ap ? (this.protocols.has(ap) ? [this.protocols.get(ap)] : []) : [...this.acceptors] }
 
   // purpose 'topic' (with tp = topic id hex) is used by topic neighbours; apps use the default.
-  async connect (address, { relay: mode = this.relay, timeout = 10000, purpose = 'app', tp } = {}) {
+  async connect (address, { relay: mode = this.relay, timeout = 10000, purpose = 'app', tp, protocol } = {}) {
+    // The other side answers through our Beacon: a peer that never published would wait for an answer that can't come.
+    if (this.listen && !this.beaconSeq) await this.publish().catch(() => {})
     try {
-      return await rtc.direct(this, address, { timeout, purpose, tp })
+      return await rtc.direct(this, address, { timeout, purpose, tp, protocol })
     } catch (e) {
       if (mode !== 'fallback' || !['ice-failed', 'no-answer'].includes(e.code)) throw e
     }
-    return relay.via(this, address, { timeout: timeout * 3, purpose, tp })
+    return relay.via(this, address, { timeout: timeout * 3, purpose, tp, protocol })
   }
 
   // The same queries as over UDP and HTTP, as text frames "K" + base64url(bencode), on the `cx` control
@@ -579,6 +589,11 @@ export class Peer {
     }
     try { ch.send('K' + b64(encode(out))) } catch {}
   }
+
+  // Files of any size (SPEC §15): offer them to whoever connects, or fetch what a peer offers. Blocks are pulled,
+  // hashed and streamed straight to disk; nothing goes through an anchor.
+  share (list, o) { return files.share(this, list, o) }
+  files (address, o) { return files.receive(this, address, o) }
 
   // Topics: presence and best-effort broadcast (see PLAN.md §8–9)
   topic (name) { return this.topics.topic(name) }

@@ -20,6 +20,7 @@ export const PAGES = [
   ['api', 'JavaScript API', 'site/api.md'],
   ['rust', 'Rust', 'site/rust.md'],
   ['messaging', 'Topics and post boxes', 'site/messaging.md'],
+  ['files', 'Files', 'site/files.md'],
   ['node', 'Run a node', 'site/node.md'],
   ['apps', 'Apps', 'site/apps.md'],
   ['protocol', 'Protocol (SPEC)', 'SPEC.md'],
