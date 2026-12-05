@@ -69,7 +69,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: apps
     steps:
-      - uses: actions/checkout@v4                  # the tag is pushed with git (the API refused to create it: HTTP 403)
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - name: Replace the rolling `apps` release (complete builds only)
@@ -77,8 +76,9 @@ jobs:
           find dist -mindepth 2 -type f -exec mv {} dist/ \; && find dist -mindepth 1 -type d -empty -delete   # flat: one file per download
           ls -la dist
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
-          git tag -f "$TAG" "$GITHUB_SHA" && git push -f origin "refs/tags/$TAG"
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "CORVAX apps (build ${{ github.run_number }})" --latest=false --verify-tag --notes \
+          # tagged on main as it is now: a tag on an older commit whose workflow files differ from main's is refused
+          # to this token (it has no `workflows` permission), and the rolling release only needs to exist
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "CORVAX apps (build ${{ github.run_number }}, ${GITHUB_SHA::7})" --latest=false --target main --notes \
             "CORVAX node apps: a CORVAX node in the background, the CORVAX app in a window. Rebuilt whenever apps/ changes.
           Windows: .exe installer · macOS: .dmg (Apple silicon and Intel) · Linux: .deb or .rpm · Android: corvax-android-preview.apk (preview, not yet tested on devices).
           Unsigned builds: on macOS right-click → Open the first time; on Windows choose \"More info\" → \"Run anyway\"."
