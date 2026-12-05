@@ -618,7 +618,9 @@ export class Peer {
 async function pickRTC (given) {
   if (given) return given
   if (globalThis.RTCPeerConnection) return globalThis.RTCPeerConnection
-  try { const name = 'werift'; return (await import(name)).RTCPeerConnection } catch { return null }
+  // Node only. The name is built at run time so no bundler (Vite, webpack) tries to pull werift into a browser build;
+  // a plain variable is folded back into import("werift") by the minifier.
+  try { const name = ['wer', 'ift'].join(''); return (await import(name)).RTCPeerConnection } catch { return null }
 }
 
 export function defaultPlatform () {
