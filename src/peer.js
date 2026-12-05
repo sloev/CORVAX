@@ -82,12 +82,13 @@ export class Peer {
   }
 
   async bootstrap (o = {}) {
-    for (const t of [...(o.anchors || []), baked, await this.platform.loadCache?.() || '']) this.book.add(t)   // explicit first: probed first
+    for (const t of [...[].concat(o.anchors || []), baked, await this.platform.loadCache?.() || '']) this.book.add(t)   // explicit first: probed first; text or a list
     if (this.self) { this.book.add(this.self.line); this.book.record(this.self.key, 'id', true) }
     await this.#findLocal(o.local ?? !isBrowser)
     const sources = [...(o.sources || [])]
-    const home = typeof location !== 'undefined' && /^https?:/.test(import.meta.url) ? new URL('/', import.meta.url).href : null
-    if (home) sources.push(home)            // the anchor that served this library is a source
+    // the anchor that served this library (at /cx/*.js) is a source; a CDN serving the bundle is not
+    const home = typeof location !== 'undefined' && /^https?:\/\/[^/]+\/cx\//.test(import.meta.url) ? new URL('/', import.meta.url).href : null
+    if (home) sources.push(home)
     await Promise.allSettled([
       ...sources.map(u => this.platform.fetchText(u).then(t => this.book.add(t))),
       ...(o.dohDomains || []).map(d => this.platform.dnsTxt(`_corvax-anchors.${d}`).then(t => this.book.add(t))),
