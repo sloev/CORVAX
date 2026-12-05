@@ -15,7 +15,7 @@ for (let i = 0; i < rest.length; i++) {
   const k = a.slice(2), v = rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[++i] : true
   if (k === 'anchors') flags.anchors.push(v); else flags[k] = v
 }
-const anchorText = async s => /^https?:/.test(s) ? (await fetch(s)).text() : s.startsWith('corvax-anchor:') ? s : readFile(s, 'utf8').catch(() => s)
+const anchorText = async s => (s = String(s), /^https?:/.test(s)) ? (await fetch(s)).text() : s.startsWith('corvax-anchor:') ? s : readFile(s, 'utf8').catch(() => s)
 const log = (...a) => console.error(...a)
 
 const opts = async extra => ({

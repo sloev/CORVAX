@@ -12,6 +12,19 @@ const h = (tag, attrs = {}, ...kids) => {
   el.append(...kids.flat().filter(k => k != null && k !== false))
   return el
 }
+
+// Our own confirm dialog (never the browser's): resolves true / false. Enter confirms, Esc or a click outside cancels.
+function ask (title, text, ok = 'OK') {
+  return new Promise(done => {
+    const end = v => { dlg.remove(); removeEventListener('keydown', key, true); done(v) }
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); end(false) } }
+    const no = h('button', { class: 'btn', onclick: () => end(false) }, 'Cancel')
+    const dlg = h('div', { class: 'ask', onclick: e => e.target === dlg && end(false) },
+      h('div', { class: 'askbox', role: 'dialog', 'aria-modal': 'true' }, h('b', {}, title), h('p', { class: 'mute small' }, text),
+        h('div', { class: 'row', style: 'justify-content:flex-end' }, no, h('button', { class: 'btn bad', onclick: () => end(true) }, ok))))
+    addEventListener('keydown', key, true); document.body.append(dlg); no.focus()
+  })
+}
 const store = {
   get (k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
   set (k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} },
@@ -59,6 +72,7 @@ header{display:flex;align-items:center;gap:.9rem;margin-bottom:1.4rem}
 header img{width:80px;height:80px}
 header .home{flex:1;display:flex;align-items:center;gap:.9rem;min-width:0;text-decoration:none}
 header .wordmark{flex:1;height:34px;background:var(--fg);-webkit-mask:var(--wm) left center/contain no-repeat;mask:var(--wm) left center/contain no-repeat}
+.ask{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-start;justify-content:center;padding:18vh 1rem;z-index:50}.askbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.2rem;max-width:26rem;width:100%;box-shadow:0 12px 40px #0006}.askbox p{margin:.5rem 0 1rem}.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg a{padding:.35rem .9rem;border-radius:999px;font-weight:600;color:var(--mute);text-decoration:none}
 .seg a:hover{color:var(--fg)}.seg a[aria-pressed=true]{background:var(--fg);color:var(--bg)}
@@ -253,7 +267,7 @@ function home () {
     around.length ? peerList(around) : h('p', { class: 'mute small' }, contacts.length ? 'None of your peers have been seen recently.' : 'No peers yet. Share your invite link or add someone in Peers.'),
     contacts.length + app.topics.length > 0 && h('p', { class: 'small mute' }, `${contacts.length} peers · ${app.topics.length} topics · ${app.follows.length} following`),
     h('label', { class: 'row small mute' }, h('input', { type: 'checkbox', style: 'flex:none', checked: !!app.useLocal, onchange: e => { app.useLocal = e.target.checked; save(); toast(app.useLocal ? 'Uses a CORVAX node on this device from the next start' : 'Local node off') } }), ' Use a CORVAX node on this device (the desktop or Android app)'),
-    h('button', { class: 'back', style: 'color:var(--bad);margin-top:2rem', onclick: () => { if (confirm('Forget your identity, peers and messages in this browser?')) { store.clear(); location.reload() } } }, 'Forget my identity'))
+    h('button', { class: 'back', style: 'color:var(--bad);margin-top:2rem', onclick: async () => { if (await ask('Forget everything in this browser?', 'Your identity, peers and messages here are deleted. Others can no longer reach this address.', 'Forget')) { store.clear(); location.reload() } } }, 'Forget my identity'))
 }
 
 function peerList (list) {
