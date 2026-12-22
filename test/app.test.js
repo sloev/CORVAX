@@ -32,8 +32,8 @@ test(`homepage app (${name})`, { skip: !playwright && 'playwright not installed'
   await A.page.getByText('2 people here now').waitFor({ timeout: 10000 })
   const tab = (p, label) => p.getByRole('navigation').getByRole('button', { name: label }).click()
 
-  // header: inlined logo; the landing page first, then DOCS (API reference), STATS (known anchors) and back
-  assert.match(await A.page.locator('header img').getAttribute('src'), /^data:image\/png;base64,/)
+  // header: animated logo; the landing page first, then DOCS (API reference), STATS (known anchors) and back
+  assert.equal(await A.page.locator('header img').getAttribute('src'), '/logo.gif')
   const view = (p, name) => p.locator('header').getByRole('link', { name, exact: true })
   await A.page.getByRole('link', { name: 'Get started' }).waitFor()
   await view(A.page, 'DOCS').click()
