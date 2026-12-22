@@ -16,6 +16,11 @@ class_name = "Anchor"
 tag = "v1"
 new_sqlite_classes = ["Anchor"]
 
+[previews]
+
+[previews.durable_objects]
+bindings = [{ name = "ANCHOR", class_name = "Anchor" }]
+
 [[rules]]
 type = "Data"
 globs = ["**/*.gif", "**/*.ico", "**/*.png"]
