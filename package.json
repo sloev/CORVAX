@@ -19,6 +19,7 @@
     "src",
     "dist",
     "bin",
+    "assets/logo/animated_logo.gif",
     "assets/logo/favicon.ico",
     "assets/logo/corvax-256.png"
   ],
