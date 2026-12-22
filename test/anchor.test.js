@@ -90,7 +90,7 @@ test('homepage: tiny shell + app.js for browsers, plain anchor list for everythi
   const app = await fetch(base + '/cx/app.js')
   assert.match(app.headers.get('content-type'), /javascript/)
   const js = await app.text()
-  assert.match(js, /const LOGO = 'data:image\/png;base64,iVBOR/, 'logo inlined')
+  assert.match(js, /const LOGO = '\/logo\.gif'/, 'animated logo served from the same origin')
   assert.ok(!/https?:\/\/(?!github\.com|cdn\.jsdelivr\.net\/npm\/@sloev\/)/.test(js.replace(/\$\{node\.origin\}/g, '')), 'app makes no external requests (the CDN URL is shown, never loaded)')
   assert.match((await fetch(base + '/og.png')).headers.get('content-type'), /image\/png/, 'social preview image')
   assert.match(html, /og:image" content="http:\/\/[^"]+\/og\.png"/)
@@ -110,6 +110,10 @@ test('homepage: tiny shell + app.js for browsers, plain anchor list for everythi
   assert.ok(p.addAnchors(html) >= 2, 'the HTML shell is also a valid anchor source')
   const ico = await fetch(base + '/favicon.ico')
   assert.equal(ico.headers.get('content-type'), 'image/x-icon')
+  const logo = await fetch(base + '/logo.gif')
+  assert.equal(logo.headers.get('content-type'), 'image/gif')
+  assert.match(logo.headers.get('cache-control'), /immutable/)
+  assert.equal(Buffer.from(await logo.arrayBuffer()).subarray(0, 3).toString(), 'GIF')
 })
 
 test('one peer protocol: a non-anchor native peer serves storage the same way; losing one inbox anchor loses nothing', async t => {

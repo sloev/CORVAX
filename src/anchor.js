@@ -1,7 +1,7 @@
 // Peer services for native hosts: the cx_* query handlers, inboxes, topic storage and the HTTP handler. No I/O here:
 // a host (SPEC §11) provides sockets and files, so the same code runs in Node, Bun, Deno, a desktop app or Android.
 // Every native peer runs the same code; being publicly reachable (an anchor) only decides who can use it.
-//   HTTP  GET /  homepage + anchor list · POST /krpc · GET /cx/*.js (library, app.js) · GET /favicon.ico, /og.png
+//   HTTP  GET /  homepage + anchor list · POST /krpc · GET /cx/*.js (library, app.js) · GET /logo.gif, /favicon.ico, /og.png
 // Anchors are trusted with nothing: records are signed and messages end-to-end encrypted.
 import { encode, decode } from './bencode.js'
 import { verify, random, hiOk } from './crypto.js'
@@ -172,6 +172,7 @@ export function handler (node) {
       const origin = node.web || `http://${String(req.headers.host || `${node.host}:${node.port}`).replace(/[^\w.:[\]-]/g, '')}`
       return { status: 200, headers: { ...headers, 'content-type': 'text/html; charset=utf-8' }, body: homepage({ origin, line: node.line() || `(not an anchor) ${node.key}`, anchor: !!node.line(), services: node.services(), uptime: Date.now() - node.started, anchors: node.listing(), stats: stats(node, { inboxes: node.inboxes, store: node.store, bridges: node.peer?.bridges, extra: { dht: node.dht.nodes.size } }) }) }
     }
+    if (path === '/logo.gif') return file('assets/logo/animated_logo.gif', 'image/gif', true)
     if (path === '/favicon.ico') return file('assets/logo/favicon.ico', 'image/x-icon', true)
     if (path === '/og.png') return file('assets/logo/corvax-256.png', 'image/png', true)
     if (/^\/cx\/[a-z]+\.js$/.test(path)) return file('src/' + path.slice(4), 'text/javascript; charset=utf-8')
