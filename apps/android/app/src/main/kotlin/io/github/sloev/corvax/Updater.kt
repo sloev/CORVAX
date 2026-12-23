@@ -15,6 +15,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -127,8 +128,8 @@ class UpdateJob : JobService() {
                 when {
                     n == null -> {}
                     s.updates == Settings.TELL -> { s.updateNote = "Version ${n.name} is there"; Updater.tell(this, "CORVAX ${n.name} is there", "Tap to open CORVAX and update", NodeService.open(this)) }
-                    // not while somebody uses it
-                    MainActivity.visible || inUse() -> again = true
+                    // not while somebody uses it. A website may stay open for days: with the screen off it only connects again
+                    getSystemService(PowerManager::class.java).isInteractive && (MainActivity.visible || inUse()) -> again = true
                     else -> Updater.install(this, Updater.fetch(this, n))
                 }
             }.onFailure { s.updateNote = "Looking for updates failed: ${Updater.why(it)}" }
@@ -146,6 +147,22 @@ class UpdateJob : JobService() {
             val js = c.getSystemService(JobScheduler::class.java)
             if (Settings(c).updates == Settings.OFF) return js.cancel(1)
             if (js.getPendingJob(1) == null) js.schedule(JobInfo.Builder(1, ComponentName(c, UpdateJob::class.java)).setPeriodic(24L * 3600 * 1000).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).setPersisted(true).build())
+        }
+    }
+}
+
+/** Starts the service again when it isn't running: some phones drop the messages that [StartReceiver] waits for. */
+class KeepJob : JobService() {
+    override fun onStartJob(p: JobParameters): Boolean {
+        // Android may refuse it from the background; then the user has to open the app
+        if (Settings(this).wanted && Core.status().isEmpty()) runCatching { NodeService.start(this) }
+        return false
+    }
+    override fun onStopJob(p: JobParameters) = false
+    companion object {
+        fun plan(c: Context) {
+            val js = c.getSystemService(JobScheduler::class.java)
+            if (js.getPendingJob(2) == null) js.schedule(JobInfo.Builder(2, ComponentName(c, KeepJob::class.java)).setPeriodic(15L * 60 * 1000).setPersisted(true).build())
         }
     }
 }

@@ -35,6 +35,7 @@ class NodeService : Service() {
     override fun onCreate() {
         super.onCreate()
         channels(this)
+        Settings(this).run { updated(); ran() }
         val n = running(Health.IDLE, "Starting…")
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
         thread(name = "corvax") {
@@ -96,8 +97,8 @@ class StartReceiver : BroadcastReceiver() {
         val s = Settings(c)
         val update = i.action == Intent.ACTION_MY_PACKAGE_REPLACED
         if (!update && i.action != Intent.ACTION_BOOT_COMPLETED) return
-        if (update) s.updateNote = "Updated to ${BuildConfig.VERSION_NAME}"
-        UpdateJob.plan(c)
+        s.updated(); s.blocked = false
+        UpdateJob.plan(c); KeepJob.plan(c)
         if (!s.paused && (update || s.atBoot)) NodeService.start(c)
     }
 }

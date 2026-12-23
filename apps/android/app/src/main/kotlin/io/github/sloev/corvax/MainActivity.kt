@@ -35,6 +35,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -61,7 +62,8 @@ class MainActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         fromPage = saved == null && intent.action == Intent.ACTION_VIEW
-        UpdateJob.plan(this)
+        settings.opened()
+        UpdateJob.plan(this); KeepJob.plan(this)
         body = column()
         val page = column().apply { setPadding(dp(20), dp(20), dp(20), dp(32)); addView(header()); addView(body) }
         setContentView(ScrollView(this).apply {
@@ -107,7 +109,7 @@ class MainActivity : Activity() {
 
     // ---- what is on the screen ----
     private fun tick() {
-        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), StatusWidget.missing(this), System.currentTimeMillis() / 60000).joinToString("|")
+        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, StatusWidget.missing(this), System.currentTimeMillis() / 60000).joinToString("|")
         if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 2000) traffic()
         main.postDelayed(::tick, 500)
     }
@@ -141,6 +143,13 @@ class MainActivity : Activity() {
             add(text("Android may stop CORVAX while the phone sleeps.", 15f, R.color.soft), 12)
             add(button("Let it run in the background") { @SuppressLint("BatteryLife") val i = Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")); startActivity(i) }, 8)
         }
+        if (settings.blocked && !settings.paused) {
+            add(text("Your phone kept CORVAX from starting by itself after an update or a restart. Look for Autostart in the phone's settings, and allow it for CORVAX.", 15f, R.color.soft), 12)
+            add(row().apply {
+                addView(button("Open its settings") { startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
+                addView(button("Done") { settings.blocked = false })
+            }, 8)
+        }
     }
     private fun pause(on: Boolean) { settings.paused = on; if (on) NodeService.stop(this) else NodeService.start(this) }
     private fun old() = try { packageManager.getPackageInfo(OLD, 0); true } catch (_: PackageManager.NameNotFoundException) { false }
@@ -168,32 +177,53 @@ class MainActivity : Activity() {
         charts.clear()
         val g = s.getJSONArray("grants")
         if (g.length() == 0) add(text("None yet. When a website wants to use CORVAX, the question shows up here.", 15f, R.color.soft), 4)
-        for (i in 0 until g.length()) { if (i > 0) add(line(), 16); add(website(g.getJSONObject(i)), 14) }
+        val all = (0 until g.length()).map { g.getJSONObject(it) }
+        for ((i, o) in all.withIndex()) { if (i > 0) add(line(), 8); add(website(o, all.count { name(it) == name(o) } > 1), if (i > 0) 4 else 6) }
         traffic()
     }
-    private fun website(o: JSONObject) = column().apply {
-        val origin = o.getString("origin")
+    /** Where it said that it lives, or else its front page. */
+    private fun page(o: JSONObject) = if (o.isNull("page")) o.getString("origin") + "/" else o.getString("page")
+    /** With the path: one website may have several apps. */
+    private fun name(o: JSONObject) = site(page(o).substringBefore('#').substringBefore('?').take(o.getString("origin").length + 60).trimEnd('/'))
+    /** One row: tap it to open the website, or the button at the end to remove it. Below it, its traffic, if there was any. */
+    private fun website(o: JSONObject, twice: Boolean) = column().apply {
+        val name = name(o)
         val (color, now) = when {
-            !o.getBoolean("open") -> R.color.soft to "Not open. Used " + ago(o.getLong("used"))
-            o.isNull("path") -> R.color.bad to "Trying to connect…"
-            else -> R.color.good to if (o.getString("path") == "relayed") "Connected through a relay" else "Connected directly"
+            !o.getBoolean("open") -> R.color.soft to "Not open"
+            o.isNull("path") -> R.color.bad to "Connecting…"
+            else -> R.color.good to if (o.getString("path") == "relayed") "Connected (relay)" else "Connected"
         }
-        // a line of its own: the whole name is what the user decides by
-        add(row().apply { gravity = Gravity.CENTER_VERTICAL; addView(dot(color, 10)); addView(text(site(origin), 17f, bold = true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) })
-        add(text(now, 14f, R.color.soft), 2)
-        add(text("Computer ${short(o.getString("address"))}", 14f, R.color.soft))
-        val (time, received, sent) = listOf(text("", 13f, R.color.soft), text("", 13f), text("", 13f))
         add(row().apply {
-            addView(time, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            for ((t, c) in listOf(received to R.color.received, sent to R.color.sent)) { addView(View(context).apply { setBackgroundColor(getColor(c)) }, LinearLayout.LayoutParams(dp(12), dp(3)).apply { marginStart = dp(12); marginEnd = dp(6); gravity = Gravity.CENTER_VERTICAL }); addView(t) }
-        }, 12)
-        add(Chart(context, o.getString("id")) { c -> time.text = c.time; received.text = "Received ${c.received}"; sent.text = "Sent ${c.sent}" }.also { charts.add(it) }, 6)
-        add(row().apply {
-            // where it said that it lives, or else its front page
-            val page = if (o.isNull("page")) "$origin/" else o.getString("page")
-            addView(button("Open") { visit(page) }.apply { contentDescription = "Open ${site(origin)}" }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
-            addView(button("Remove") { remove(o) }.apply { contentDescription = "Remove ${site(origin)}" })
-        }, 10)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56); isClickable = true; isFocusable = true
+                background = RippleDrawable(ColorStateList.valueOf(getColor(R.color.line)), null, GradientDrawable().apply { setColor(Color.WHITE) })
+                contentDescription = "$name, $now. Open"
+                addView(dot(color, 10))
+                addView(column().apply {
+                    // a break after a slash rather than inside a word
+                    add(text(name.replace("/", "/\u200B"), 16f, bold = true))
+                    add(row().apply { addView(text("$now  ·  ", 14f, R.color.soft)); addView(text("Open ↗", 14f, R.color.accent, bold = true)) })
+                    if (twice) add(text("Computer ${short(o.getString("address"))}", 14f, R.color.soft))
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                setOnClickListener { visit(page(o)) }
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(ImageButton(context).apply {
+                setImageResource(R.drawable.remove); imageTintList = ColorStateList.valueOf(getColor(R.color.soft)); contentDescription = "Remove $name"
+                background = RippleDrawable(ColorStateList.valueOf(getColor(R.color.line)), null, GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) })
+                setOnClickListener { remove(o, name) }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = -dp(12) })
+        })
+        val (time, received, sent) = listOf(text("", 12f, R.color.soft), text("", 12f), text("", 12f)).onEach { it.maxLines = 1 }
+        add(column().apply {
+            val all = this
+            setPadding(dp(22), 0, 0, dp(4))
+            add(Chart(context, o.getString("id")) { c -> all.visibility = if (c.empty) View.GONE else View.VISIBLE; time.text = c.time; received.text = c.received; sent.text = c.sent }.also { charts.add(it) })
+            add(row().apply {
+                addView(time, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                for ((t, what, c) in listOf(Triple(sent, "↑ ", R.color.sent), Triple(received, "↓ ", R.color.received))) { addView(View(context).apply { setBackgroundColor(getColor(c)) }, LinearLayout.LayoutParams(dp(12), dp(3)).apply { marginStart = dp(10); marginEnd = dp(5); gravity = Gravity.CENTER_VERTICAL }); addView(text(what, 12f, R.color.soft)); addView(t) }
+            }, 2)
+        })
     }
     private fun visit(page: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { Toast.makeText(this, "No browser can open it", Toast.LENGTH_LONG).show() } }
     private val charts = mutableListOf<Chart>()
@@ -203,7 +233,7 @@ class MainActivity : Activity() {
         if (charts.isNotEmpty()) Core.traffic().takeIf { it.isNotEmpty() }?.let(::JSONObject)?.let { t -> charts.forEach { it.set(t) } }
     }
     private fun ago(t: Long): CharSequence = if (System.currentTimeMillis() / 1000 - t < 60) "just now" else DateUtils.getRelativeTimeSpanString(t * 1000)
-    private fun remove(o: JSONObject) { AlertDialog.Builder(this).setTitle("Remove ${site(o.getString("origin"))}?").setMessage("It is disconnected, and has to ask you again next time.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> Core.remove(o.getString("id")) }.open() }
+    private fun remove(o: JSONObject, name: String) { AlertDialog.Builder(this).setTitle("Remove $name?").setMessage("It can't reach the computer ${short(o.getString("address"))} any more, and has to ask you again next time. It was last used ${ago(o.getLong("used"))}.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> Core.remove(o.getString("id")) }.open() }
 
     private fun address(a: String) = card().apply {
         title("This phone")
