@@ -3,10 +3,10 @@
 name: rust
 on:
   pull_request:
-    paths: ['rust/**', 'test/vectors.json', '.github/workflows/rust.yml']
+    paths: ['rust/**', 'SPEC.md', 'test/vectors.json', '.github/workflows/rust.yml']
   push:
     branches: [main]
-    paths: ['rust/**', 'test/vectors.json', '.github/workflows/rust.yml']
+    paths: ['rust/**', 'SPEC.md', 'test/vectors.json', '.github/workflows/rust.yml']
   workflow_dispatch:
 
 permissions: { contents: read }
