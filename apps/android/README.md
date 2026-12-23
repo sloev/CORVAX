@@ -10,7 +10,7 @@ A web page on the phone talks to one computer that you allowed, and this app hol
 | `MainActivity`, `Chart` | the one screen, with each website's traffic in the last hour |
 | `Health`, `StatusWidget` | the status in one color, and the icon for the home screen that shows it |
 | `Keys` | the phone's key, encrypted with Android's Keystore and never backed up |
-| `Updater` | updates from GitHub, once a day on Wi-Fi; while a website is open only with the screen off |
+| `Updater`, `KeepJob` | updates from GitHub, once a day on Wi-Fi; while a website is open only with the screen off. Every 15 minutes, start again if the phone kept CORVAX from starting after an update or a restart |
 
 **Not in it yet:** messages, topics and files, being the local node for other apps, Bluetooth and Wi-Fi Direct.
 

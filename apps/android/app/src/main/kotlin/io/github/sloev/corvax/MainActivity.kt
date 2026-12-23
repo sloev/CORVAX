@@ -62,8 +62,8 @@ class MainActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         fromPage = saved == null && intent.action == Intent.ACTION_VIEW
-        settings.updated()
-        UpdateJob.plan(this)
+        settings.opened()
+        UpdateJob.plan(this); KeepJob.plan(this)
         body = column()
         val page = column().apply { setPadding(dp(20), dp(20), dp(20), dp(32)); addView(header()); addView(body) }
         setContentView(ScrollView(this).apply {
@@ -109,7 +109,7 @@ class MainActivity : Activity() {
 
     // ---- what is on the screen ----
     private fun tick() {
-        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), StatusWidget.missing(this), System.currentTimeMillis() / 60000).joinToString("|")
+        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, StatusWidget.missing(this), System.currentTimeMillis() / 60000).joinToString("|")
         if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 2000) traffic()
         main.postDelayed(::tick, 500)
     }
@@ -142,6 +142,13 @@ class MainActivity : Activity() {
         if (sleeps() && !settings.paused) {
             add(text("Android may stop CORVAX while the phone sleeps.", 15f, R.color.soft), 12)
             add(button("Let it run in the background") { @SuppressLint("BatteryLife") val i = Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")); startActivity(i) }, 8)
+        }
+        if (settings.blocked && !settings.paused) {
+            add(text("Your phone kept CORVAX from starting by itself after an update or a restart. Look for Autostart in the phone's settings, and allow it for CORVAX.", 15f, R.color.soft), 12)
+            add(row().apply {
+                addView(button("Open its settings") { startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
+                addView(button("Done") { settings.blocked = false })
+            }, 8)
         }
     }
     private fun pause(on: Boolean) { settings.paused = on; if (on) NodeService.stop(this) else NodeService.start(this) }
