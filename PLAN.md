@@ -1,6 +1,6 @@
 # CORVAX: Plan v1.1
 
-> Find any peer by its key or by a topic, from any runtime, and open an encrypted WebRTC DataChannel to it.
+> Find any peer by its key or by a topic, from any runtime, and open an encrypted connection to it: WebRTC everywhere, QUIC between native peers.
 > The infrastructure introduces; the peers communicate.
 
 The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This file holds scope, decisions and status.
@@ -13,7 +13,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 4. **Signalling:** signed, sealed messages via inbox anchors, or over the mesh.
 5. **Connection:** the same two channels over WebRTC, direct or through any third peer, or over QUIC between native peers (SPEC §16).
 6. **Topic presence:** leased, signed provider records on storage peers.
-7. **Topic broadcast:** short, signed, best-effort frames between topic neighbours.
+7. **Topic broadcast:** short, signed, best-effort frames between topic neighbours. Native peers also have rooms, over QUIC (SPEC §16).
 8. **Trystero transport:** Trystero rooms signalled over CORVAX, peer to peer (SPEC §10).
 9. **One codebase, many hosts:** the JS core everywhere; a host supplies sockets (SPEC §11). Apps on this device find the local node.
 10. **Local radios (apps):** BLE and Wi-Fi Direct between nearby devices (SPEC §12).

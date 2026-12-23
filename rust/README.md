@@ -4,7 +4,19 @@ The `corvax` crate, plus a desktop CLI and ESP32 firmware. (Moved here from `cor
 
 ## Crates
 
-The CORVAX protocol for devices that can't run the JS core, with **WebRTC DataChannels** (str0m, pure-Rust crypto).
+The CORVAX protocol for devices that can't run the JS core, with connections over **WebRTC** (str0m, pure-Rust crypto) and **QUIC** (iroh).
+
+```mermaid
+flowchart TB
+    App["Your app"] --> T["conn::Transport and conn::Connection<br/>connect by address, whole messages"]
+    App --> Room["Room<br/>messages to a topic"]
+    T --> W["rtc::WebRtc<br/>in corvax, feature webrtc"]
+    T --> Q["Quic<br/>in corvax-iroh"]
+    Room --> Q
+    W --> P["Peer (corvax)<br/>identity, Beacons, sealed messages, topics"]
+    Q --> P
+    P -.-> N["Anchors"]
+```
 
 | Crate | What |
 |---|---|
@@ -19,7 +31,7 @@ The CORVAX protocol for devices that can't run the JS core, with **WebRTC DataCh
 
 **Firmware status: does not build yet.** ESP-IDF and the Xtensa toolchain set up fine in CI, but str0m's pure-Rust crypto backend still makes its DTLS certificate with `rcgen`, which is built on `aws-lc`, a C library without Xtensa support. The fix: patch `str0m-rust-crypto` (via `[patch.crates-io]`) to make the self-signed certificate without `rcgen` (Ed25519 or P-256 from the RustCrypto crates), or build without the `webrtc` feature in the meantime (messages, records and inboxes work without it).
 
-**Not yet tested:** anything on real hardware. Not in the port: UDP DHT routing, topic watches (`cx_twatch`) and broadcasts, routing and carrying for others (it answers mesh queries for itself only).
+**Not yet tested:** anything on real ESP32 hardware; QUIC and rooms between real home networks and through iroh's public relays. Not in the port: UDP DHT routing, topic watches (`cx_twatch`) and broadcasts, routing and carrying for others (it answers mesh queries for itself only).
 
 **Topics:** `topic::Record::make` signs with any Ed25519 key through a closure, so another system's key can be its own
 CORVAX presence (goober-link publishes its iroh endpoint id this way to find other swarms):
