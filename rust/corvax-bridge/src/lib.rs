@@ -3,6 +3,7 @@
 mod grants;
 mod https;
 mod page;
+mod traffic;
 
 pub use grants::{Question, Who};
 pub use https::Https;
@@ -11,6 +12,7 @@ use corvax::net::Net;
 use corvax::{Identity, Peer};
 use corvax_iroh::{Config, Network, Quic};
 use grants::Grants;
+use traffic::Traffic;
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::io::{Error, Result};
@@ -55,6 +57,7 @@ struct Inner {
     /// By peer address and app protocol: one page at a time.
     open: Mutex<HashMap<(String, String), Open>>,
     pages: Mutex<HashMap<String, usize>>,
+    traffic: Mutex<Traffic>,
     log: Mutex<VecDeque<String>>,
     dir: PathBuf,
     /// Counts what an app would want to show at once: a question, an answer, a page that came or went.
@@ -75,7 +78,7 @@ impl Bridge {
         let log = std::fs::read_to_string(o.dir.join("log.txt")).unwrap_or_default().lines().map(String::from).collect();
         let b = Bridge(Arc::new(Inner {
             peer, quic, port, anchors: o.anchors, joined: AtomicBool::new(false), grants: Mutex::new(Grants::open(o.dir.join("grants.json"))),
-            open: Mutex::default(), pages: Mutex::default(), log: Mutex::new(log), dir: o.dir, changed: watch::Sender::new(0), network: watch::Sender::new(0),
+            open: Mutex::default(), pages: Mutex::default(), traffic: Mutex::default(), log: Mutex::new(log), dir: o.dir, changed: watch::Sender::new(0), network: watch::Sender::new(0),
         }));
         b.note("started");
         let me = b.clone();
@@ -105,6 +108,7 @@ impl Bridge {
     pub fn remove(&self, id: &str) -> bool {
         let known = self.0.grants.lock().unwrap().remove(id);
         for o in self.0.open.lock().unwrap().values().filter(|o| o.grant == id) { o.end.notify_one() }
+        self.0.traffic.lock().unwrap().forget(id);
         if known { self.note("you removed a website") }
         self.touch();
         known
@@ -134,10 +138,15 @@ impl Bridge {
         let open = self.0.open.lock().unwrap();
         let grants: Vec<Value> = self.0.grants.lock().unwrap().all().iter().map(|g| {
             let o = open.values().find(|o| o.grant == g.id);
-            json!({ "id": g.id, "origin": g.who.origin, "address": g.who.address, "ap": g.who.ap, "made": g.made, "used": g.used, "open": o.is_some(), "path": o.and_then(|o| o.path) })
+            json!({ "id": g.id, "origin": g.who.origin, "address": g.who.address, "ap": g.who.ap, "page": g.page, "made": g.made, "used": g.used, "open": o.is_some(), "path": o.and_then(|o| o.path) })
         }).collect();
         json!({ "address": self.address(), "question": q, "grants": grants })
     }
+
+    /// How much went each way in the last hour, by grant, as JSON: `{ seconds, slots, now, grants: { id: [[slot, received,
+    /// sent], …] } }`. A slot is `seconds` long, and one that is missing is time without a connection.
+    pub fn traffic(&self) -> Value { self.0.traffic.lock().unwrap().json() }
+    fn count(&self, grant: &str, received: usize, sent: usize) { self.0.traffic.lock().unwrap().add(grant, received, sent) }
 
     /// Learn the anchors, once.
     async fn join(&self) -> Result<()> {

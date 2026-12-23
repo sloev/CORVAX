@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -24,6 +25,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
@@ -38,6 +40,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
@@ -104,8 +107,8 @@ class MainActivity : Activity() {
 
     // ---- what is on the screen ----
     private fun tick() {
-        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), System.currentTimeMillis() / 60000).joinToString("|")
-        if (now != shown) { shown = now; draw() }
+        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), StatusWidget.missing(this), System.currentTimeMillis() / 60000).joinToString("|")
+        if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 2000) traffic()
         main.postDelayed(::tick, 500)
     }
     private fun draw() {
@@ -124,15 +127,11 @@ class MainActivity : Activity() {
             error == "port" -> Triple(R.color.bad, "Another app is in the way", if (old()) "The old CORVAX preview app is still installed and uses the same connection. Uninstall it, then come back here." else "Another app uses the connection that CORVAX needs (port 4799). Close it, then come back here.")
             error.isNotEmpty() -> Triple(R.color.bad, "It couldn't start", error)
             s == null -> Triple(R.color.soft, "Starting…", "")
-            else -> {
-                val g = s.getJSONArray("grants")
-                val open = (0 until g.length()).map { g.getJSONObject(it) }.filter { it.getBoolean("open") }
-                Triple(R.color.good, if (open.any { !it.isNull("path") }) "Connected" else "Ready", if (open.isEmpty()) "Waiting for a website you allowed." else open.joinToString("\n") { site(it.getString("origin")) + if (it.isNull("path")) ": connecting…" else if (it.getString("path") == "relayed") ": connected through a relay" else ": connected directly" })
-            }
+            else -> Health.of(s.toString()).let { (h, what) -> if (h == Health.IDLE) Triple(R.color.good, "Ready", "$what. It connects when you open one.") else Triple(h.color, what, "") }
         }
         addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(color)) } }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(12) })
+            addView(dot(color, 12))
             addView(text(title, 22f, bold = true).apply { isAccessibilityHeading(this) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (error.isEmpty() || settings.paused) addView(button(if (settings.paused) "Resume" else "Pause", settings.paused) { pause(!settings.paused) })
         })
@@ -165,23 +164,43 @@ class MainActivity : Activity() {
     }
 
     private fun websites(s: JSONObject) = card().apply {
-        title("Connected websites")
+        title("Websites")
+        charts.clear()
         val g = s.getJSONArray("grants")
         if (g.length() == 0) add(text("None yet. When a website wants to use CORVAX, the question shows up here.", 15f, R.color.soft), 4)
-        for (i in 0 until g.length()) {
-            val o = g.getJSONObject(i)
-            if (i > 0) add(line(), 12)
-            // a line of its own: the whole name is what the user decides by
-            add(text(site(o.getString("origin")), 17f, bold = true), 12)
-            add(row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(column().apply {
-                    add(text(if (o.getBoolean("open")) "In use now" else "Used " + ago(o.getLong("used")), 14f, R.color.soft))
-                    add(text(short(o.getString("address")), 14f, R.color.soft, mono = true))
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(button("Remove") { remove(o) }.apply { contentDescription = "Remove ${site(o.getString("origin"))}" })
-            }, 2)
+        for (i in 0 until g.length()) { if (i > 0) add(line(), 16); add(website(g.getJSONObject(i)), 14) }
+        traffic()
+    }
+    private fun website(o: JSONObject) = column().apply {
+        val origin = o.getString("origin")
+        val (color, now) = when {
+            !o.getBoolean("open") -> R.color.soft to "Not open. Used " + ago(o.getLong("used"))
+            o.isNull("path") -> R.color.bad to "Trying to connect…"
+            else -> R.color.good to if (o.getString("path") == "relayed") "Connected through a relay" else "Connected directly"
         }
+        // a line of its own: the whole name is what the user decides by
+        add(row().apply { gravity = Gravity.CENTER_VERTICAL; addView(dot(color, 10)); addView(text(site(origin), 17f, bold = true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) })
+        add(text(now, 14f, R.color.soft), 2)
+        add(text("Computer ${short(o.getString("address"))}", 14f, R.color.soft))
+        val (time, received, sent) = listOf(text("", 13f, R.color.soft), text("", 13f), text("", 13f))
+        add(row().apply {
+            addView(time, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            for ((t, c) in listOf(received to R.color.received, sent to R.color.sent)) { addView(View(context).apply { setBackgroundColor(getColor(c)) }, LinearLayout.LayoutParams(dp(12), dp(3)).apply { marginStart = dp(12); marginEnd = dp(6); gravity = Gravity.CENTER_VERTICAL }); addView(t) }
+        }, 12)
+        add(Chart(context, o.getString("id")) { c -> time.text = c.time; received.text = "Received ${c.received}"; sent.text = "Sent ${c.sent}" }.also { charts.add(it) }, 6)
+        add(row().apply {
+            // where it said that it lives, or else its front page
+            val page = if (o.isNull("page")) "$origin/" else o.getString("page")
+            addView(button("Open") { visit(page) }.apply { contentDescription = "Open ${site(origin)}" }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
+            addView(button("Remove") { remove(o) }.apply { contentDescription = "Remove ${site(origin)}" })
+        }, 10)
+    }
+    private fun visit(page: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { Toast.makeText(this, "No browser can open it", Toast.LENGTH_LONG).show() } }
+    private val charts = mutableListOf<Chart>()
+    private var drawn = 0L
+    private fun traffic() {
+        drawn = SystemClock.elapsedRealtime()
+        if (charts.isNotEmpty()) Core.traffic().takeIf { it.isNotEmpty() }?.let(::JSONObject)?.let { t -> charts.forEach { it.set(t) } }
     }
     private fun ago(t: Long): CharSequence = if (System.currentTimeMillis() / 1000 - t < 60) "just now" else DateUtils.getRelativeTimeSpanString(t * 1000)
     private fun remove(o: JSONObject) { AlertDialog.Builder(this).setTitle("Remove ${site(o.getString("origin"))}?").setMessage("It is disconnected, and has to ask you again next time.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> Core.remove(o.getString("id")) }.open() }
@@ -220,6 +239,7 @@ class MainActivity : Activity() {
             add(text("Android has to let CORVAX install its own updates, once.", 15f, R.color.soft))
             add(button("Allow updates") { startActivity(Intent(ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }, 8)
         }
+        if (StatusWidget.missing(context)) add(setting("Put the status on the home screen", "The icon with a dot: green, yellow or red") { StatusWidget.add(this@MainActivity) })
         add(setting("Look for an update now", if (looking) "Looking…" else settings.updateNote.ifEmpty { "You have version ${BuildConfig.VERSION_NAME}" }) { look() })
         add(setting("Share the log", "It has no messages in it, but names the websites you use") { share() })
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -260,6 +280,7 @@ class MainActivity : Activity() {
         setPadding(dp(18), dp(16), dp(18), dp(18))
         background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(getColor(R.color.card)); setStroke(dp(if (edge == 0) 1 else 2), getColor(if (edge == 0) R.color.line else edge)) }
     }
+    private fun dot(color: Int, size: Int) = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(color)) }; layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginEnd = dp(12) } }
     private fun line() = View(this).apply { setBackgroundColor(getColor(R.color.line)); minimumHeight = dp(1) }
     private fun text(t: String, size: Float, color: Int = R.color.ink, bold: Boolean = false, mono: Boolean = false) = TextView(this).apply {
         text = t; textSize = size; setTextColor(getColor(color)); if (mono) typeface = Typeface.MONOSPACE else if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
