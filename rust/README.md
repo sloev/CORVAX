@@ -9,6 +9,7 @@ The CORVAX protocol for devices that can't run the JS core, with **WebRTC DataCh
 | Crate | What |
 |---|---|
 | `corvax` | identity, signatures, sealed messages (plain, compressed, kept), Beacons, anchor lines, KRPC over HTTP, topics (ids, signed provider records, `cx_tpub`/`cx_tfind`), a peer (join, publish, resolve, inbox polls, send), mesh queries on the control channel, WebRTC (answer and dial, channels 0 `app` and 1 `cx`) |
+| `corvax-iroh` | QUIC connections between native peers through iroh, by CORVAX address (SPEC §16); not for browsers or ESP32 |
 | `corvax-cli` | `corvax-rs "<anchor line>" [name]`: the peer on a desktop (3.9 MB); echoes messages, prints DataChannel data |
 | `esp32` | firmware for the ESP32-S3 (PSRAM recommended): Wi-Fi, identity in NVS, HTTPS anchors, accepts DataChannels |
 
