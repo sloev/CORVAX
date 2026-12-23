@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
-        with: { targets: "aarch64-linux-android,x86_64-linux-android" }
+        with: { targets: "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android" }
       - uses: swatinem/rust-cache@v2
         with: { workspaces: apps/android-test/rust, cache-on-failure: true }
       - uses: gradle/actions/setup-gradle@v4
@@ -28,7 +28,7 @@ jobs:
         run: |
           cd apps/android-test
           ./build.sh x86_64 && cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/emulator.apk"
-          ./build.sh arm64-v8a && cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/corvax-android-test.apk"
+          ./build.sh && cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/corvax-android-test.apk"
           cp rust/target/release/corvax-echo "$RUNNER_TEMP/"
       - uses: actions/upload-artifact@v4
         with: { name: corvax-android-test, path: "${{ runner.temp }}/corvax-*", if-no-files-found: error, retention-days: 14 }
