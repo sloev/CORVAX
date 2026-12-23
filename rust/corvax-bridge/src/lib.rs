@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::io::{Error, Result};
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -41,8 +41,8 @@ pub struct Options {
     pub network: Network,
 }
 
-/// Who has a page open: its grant, how to tell it that another page took over, and a lock for the connection to the peer.
-struct Open { grant: String, path: Option<&'static str>, end: Arc<Notify>, busy: Arc<tokio::sync::Mutex<()>> }
+/// Who has a page open: its grant, when it said hello, how to tell it that another page took over, and a lock for the connection to the peer.
+struct Open { grant: String, path: Option<&'static str>, hello: u64, end: Arc<Notify>, busy: Arc<tokio::sync::Mutex<()>> }
 
 /// Clones are the same bridge.
 #[derive(Clone)]
@@ -57,6 +57,8 @@ struct Inner {
     /// By peer address and app protocol: one page at a time.
     open: Mutex<HashMap<(String, String), Open>>,
     pages: Mutex<HashMap<String, usize>>,
+    /// Counts pages that said hello, to know which one is newer.
+    hellos: AtomicU64,
     traffic: Mutex<Traffic>,
     log: Mutex<VecDeque<String>>,
     dir: PathBuf,
@@ -78,7 +80,7 @@ impl Bridge {
         let log = std::fs::read_to_string(o.dir.join("log.txt")).unwrap_or_default().lines().map(String::from).collect();
         let b = Bridge(Arc::new(Inner {
             peer, quic, port, anchors: o.anchors, joined: AtomicBool::new(false), grants: Mutex::new(Grants::open(o.dir.join("grants.json"))),
-            open: Mutex::default(), pages: Mutex::default(), traffic: Mutex::default(), log: Mutex::new(log), dir: o.dir, changed: watch::Sender::new(0), network: watch::Sender::new(0),
+            open: Mutex::default(), pages: Mutex::default(), hellos: AtomicU64::new(0), traffic: Mutex::default(), log: Mutex::new(log), dir: o.dir, changed: watch::Sender::new(0), network: watch::Sender::new(0),
         }));
         b.note("started");
         let me = b.clone();
@@ -143,8 +145,9 @@ impl Bridge {
         json!({ "address": self.address(), "question": q, "grants": grants })
     }
 
-    /// How much went each way in the last hour, by grant, as JSON: `{ seconds, slots, now, grants: { id: [[slot, received,
-    /// sent], …] } }`. A slot is `seconds` long, and one that is missing is time without a connection.
+    /// How much went each way in the last hour and in the last minute, by grant, as JSON: `{ hour, minute }`, each
+    /// `{ seconds, slots, now, grants: { id: [[slot, received, sent], …] } }`. A slot is `seconds` long. One that is missing
+    /// is time without a connection, or, in the minute, without traffic.
     pub fn traffic(&self) -> Value { self.0.traffic.lock().unwrap().json() }
     fn count(&self, grant: &str, received: usize, sent: usize) { self.0.traffic.lock().unwrap().add(grant, received, sent) }
 

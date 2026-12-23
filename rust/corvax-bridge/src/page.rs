@@ -8,6 +8,7 @@ use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::io::ErrorKind;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpStream;
@@ -57,19 +58,22 @@ impl Drop for Place {
     }
 }
 
-/// The page that talks to this peer now. A newer one replaces it.
+/// The page that talks to this peer now. A newer one, by when it said hello, replaces it.
 struct Turn { bridge: Bridge, grant: String, key: (String, String), end: Arc<Notify>, busy: Arc<tokio::sync::Mutex<()>> }
 impl Turn {
-    fn take(bridge: &Bridge, who: &Who, grant: &str) -> Turn {
+    fn take(bridge: &Bridge, who: &Who, grant: &str, page: Option<String>, hello: u64) -> Option<Turn> {
         let (key, end) = ((who.address.clone(), who.ap.clone()), Arc::new(Notify::new()));
         let busy = {
             let mut open = bridge.0.open.lock().unwrap();
+            // this page was slow, and may be gone already
+            if open.get(&key).is_some_and(|o| o.hello > hello) { return None }
+            bridge.0.grants.lock().unwrap().opens(grant, page);
             let busy = open.get(&key).map(|o| o.busy.clone()).unwrap_or_default();
-            if let Some(o) = open.insert(key.clone(), Open { grant: grant.into(), path: None, end: end.clone(), busy: busy.clone() }) { o.end.notify_one() }
+            if let Some(o) = open.insert(key.clone(), Open { grant: grant.into(), path: None, hello, end: end.clone(), busy: busy.clone() }) { o.end.notify_one() }
             busy
         };
         bridge.touch();
-        Turn { bridge: bridge.clone(), grant: grant.into(), key, end, busy }
+        Some(Turn { bridge: bridge.clone(), grant: grant.into(), key, end, busy })
     }
     fn count(&self, received: usize, sent: usize) { self.bridge.count(&self.grant, received, sent) }
     fn path(&self, path: Option<&'static str>) {
@@ -117,6 +121,7 @@ pub async fn serve(bridge: Bridge, s: TcpStream) {
     let Ok(Some(Ok(Message::Text(hello)))) = timeout(HELLO, rx.next()).await else { return };
     let Some(Hello { who, ask, token, page }) = read_hello(&hello, origin) else { return out.last(json!({ "t": "bad", "v": VERSION })).await };
 
+    let order = bridge.0.hellos.fetch_add(1, Ordering::Relaxed);
     let grant = match token {
         Some(t) => {
             let known = bridge.0.grants.lock().unwrap().check(&who, &t);
@@ -124,8 +129,7 @@ pub async fn serve(bridge: Bridge, s: TcpStream) {
         }
         None => match question(&bridge, &who, &ask, &mut out, &mut rx).await { Some(g) => g, None => return },
     };
-    bridge.0.grants.lock().unwrap().opens(&grant, page);
-    let turn = Turn::take(&bridge, &who, &grant);
+    let Some(turn) = Turn::take(&bridge, &who, &grant, page, order) else { return out.last(json!({ "t": "replaced" })).await };
     // removed while we were getting here
     if !bridge.0.grants.lock().unwrap().has(&grant) { return out.last(json!({ "t": "removed" })).await }
     tokio::select! {

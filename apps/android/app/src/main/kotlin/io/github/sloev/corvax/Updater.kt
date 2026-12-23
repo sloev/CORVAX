@@ -97,7 +97,7 @@ object Updater {
     }
     fun tell(c: Context, title: String, text: String, tap: PendingIntent) {
         NodeService.channels(c)
-        c.getSystemService(NotificationManager::class.java).notify(3, Notification.Builder(c, "updates").setSmallIcon(R.drawable.small).setContentTitle(title).setContentText(text).setContentIntent(tap).setAutoCancel(true).build())
+        c.getSystemService(NotificationManager::class.java).notify(3, Notification.Builder(c, "updates2").setSmallIcon(R.drawable.small).setContentTitle(title).setContentText(text).setContentIntent(tap).setAutoCancel(true).build())
     }
 }
 
