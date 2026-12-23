@@ -24,9 +24,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }
       - name: For phones, unsigned
-        run: cd apps/android && ./build.sh && cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/corvax-unsigned.apk"
+        run: cd apps/android && ./build.sh && mkdir "$RUNNER_TEMP/phones" && cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/phones/corvax-unsigned.apk" && cp app/build/outputs/apk/release/output-metadata.json "$RUNNER_TEMP/phones/"
       - uses: actions/upload-artifact@v4
-        with: { name: corvax-android-unsigned, path: "${{ runner.temp }}/corvax-unsigned.apk", if-no-files-found: error, retention-days: 30 }
+        with: { name: corvax-android-unsigned, path: "${{ runner.temp }}/phones", if-no-files-found: error, retention-days: 30 }
       - name: The peer
         run: cargo build --release --locked -p corvax-bridge --example echo --manifest-path rust/Cargo.toml
       - name: For the emulator, two versions and one signed by somebody else, with keys that are thrown away
