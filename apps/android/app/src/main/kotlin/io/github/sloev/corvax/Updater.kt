@@ -15,6 +15,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -127,8 +128,8 @@ class UpdateJob : JobService() {
                 when {
                     n == null -> {}
                     s.updates == Settings.TELL -> { s.updateNote = "Version ${n.name} is there"; Updater.tell(this, "CORVAX ${n.name} is there", "Tap to open CORVAX and update", NodeService.open(this)) }
-                    // not while somebody uses it
-                    MainActivity.visible || inUse() -> again = true
+                    // not while somebody uses it. A website may stay open for days: with the screen off it only connects again
+                    getSystemService(PowerManager::class.java).isInteractive && (MainActivity.visible || inUse()) -> again = true
                     else -> Updater.install(this, Updater.fetch(this, n))
                 }
             }.onFailure { s.updateNote = "Looking for updates failed: ${Updater.why(it)}" }
