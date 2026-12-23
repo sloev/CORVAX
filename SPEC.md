@@ -305,7 +305,7 @@ A connection joins two addresses. Today it runs over WebRTC (§7) or over QUIC b
 |---|---|
 | Peer | the other side's address, proven before the app sees the connection |
 | Channels | two, both ways: `app` (the app's messages) and `cx` (control: mesh services, §13). Each is reliable and ordered. There is no order between the two |
-| Message | text (UTF-8) or binary, kept whole, 0 B to `max` |
+| Message | text (UTF-8) or binary, kept whole, 1 B to `max`. An empty one isn't portable: some WebRTC libraries drop it |
 | `max` | the largest message this connection takes: 1 MiB (2^20 B) on QUIC. On WebRTC, what the DataChannel takes (16 000 B when relayed as in §7), or 1 MiB when both sides announce `fr` |
 | Transport | `webrtc` or `quic`, and whether the path is direct or relayed. For display only: it is never part of who someone is, and it may change while the connection is open |
 | `ap` | the app protocol, as in §7 |
@@ -330,9 +330,9 @@ Readers ignore a `q` that is malformed or whose `sig` doesn't match the Beacon's
 
 **Frames:** after that first byte, both directions of both streams carry only frames:
 ```
-frame = len u32 ‖ kind 1 ‖ data        big-endian; len = length of data ≤ 2^20; kind 0 = text, 1 = binary
+frame = len u32 ‖ kind 1 ‖ data        big-endian; len = length of data, 1 to 2^20; kind 0 = text, 1 = binary
 ```
-A longer `len` or another `kind` closes the connection with code 3, before any of the data is read. On `cx`, frames after the hello are the text frames of §3 (`"K" ‖ b64(bencode)`).
+Another `len` or `kind` closes the connection with code 3, before any of the data is read. On `cx`, frames after the hello are the text frames of §3 (`"K" ‖ b64(bencode)`).
 
 **Hello:** the first frames on `cx`, all binary, ≤ 1024 B each. D is the dialer, A the acceptor.
 ```
