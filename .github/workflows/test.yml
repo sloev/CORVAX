@@ -1,11 +1,17 @@
-# One small job, only when code changes; browsers, npm and Deno are cached. Firefox and WebKit run only when triggered by hand.
+# Tests on every pull request that touches code (Chromium only); by hand, also Firefox and WebKit. Browsers, npm and Deno are cached.
+# Releases happen only when this workflow is run by hand on main (the `release` job). A pull request can't reach that
+# job, and everything else here has a read-only token. npm's trusted publishing is tied to this file's name.
 name: test
 on:
+  pull_request:
+    paths-ignore: ['**.md', 'apps/**', 'assets/**', 'rust/**', '.github/workflows/rust.yml', '.github/workflows/apps.yml', '.github/workflows/anchors.yml']
   workflow_dispatch:
     inputs:
       browsers:
         description: 'Browsers to test'
         default: 'chromium,firefox,webkit'
+
+permissions: { contents: read }
 
 concurrency:
   group: test-${{ github.ref }}
@@ -14,7 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,12 +50,12 @@ jobs:
       - name: Deno
         run: deno run -A test/runtime-smoke.js
 
-  # Every green run on main is a release (shipping the anchors.txt lines that answer at release time): v<major.minor from package.json>.<run number>, published to npm
+  # Every green run started by hand on main is a release (shipping the anchors.txt lines that answer at release time): v<major.minor from package.json>.<run number>, published to npm
   # (jsDelivr then serves @sloev/corvax@0.1 to browsers), a GitHub release with the bundle and tarball, `latest` moved
   # to it, and only the 10 newest releases kept. npm: trusted publishing for this repo, or an NPM_TOKEN secret.
   release:
     needs: test
-    if: github.ref == 'refs/heads/main'        # the workflow runs by hand: a green run on main is a release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'    # never from a pull request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write, id-token: write }
