@@ -9,6 +9,9 @@ peers (anchors and connected peers) keep records; readers verify each one, so no
 - `topic.search()` lists who is there now; `topic.subscribe()` follows changes (long polls on the storage peers).
 - `topic.broadcast()` sends a short (≤ 1 KB) best-effort message to the topic's members, over the links between them.
 
+Native Rust peers have one more way: **rooms** carry signed messages of up to 16 KiB between them. See
+[QUIC and rooms](quic.html). Broadcasts and rooms are separate, and nothing passes from one to the other.
+
 Any Ed25519 key can publish presence, not only a CORVAX identity: the Rust crate signs records through a closure, so
 another system's key can be its own presence (Goober Swarm publishes its iroh endpoint id this way).
 

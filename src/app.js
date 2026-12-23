@@ -697,24 +697,31 @@ function code (text) {
 }
 
 // How it works, as a picture: anchors introduce, peers talk directly. Inline SVG in the page's colours.
-const DIAGRAM = `<svg viewBox="0 0 320 128" role="img" aria-label="Peers find and signal each other through an anchor, then talk directly over WebRTC">
+const DIAGRAM = `<svg viewBox="0 0 320 128" role="img" aria-label="Peers find and signal each other through an anchor, then talk directly, over WebRTC or QUIC">
 <g fill="none" stroke="currentColor" stroke-width="1.2"><rect x="115" y="6" width="90" height="28" rx="8"/><rect x="8" y="92" width="92" height="28" rx="8"/><rect x="220" y="92" width="92" height="28" rx="8"/>
 <path d="M54 92 L140 34 M266 92 L180 34" stroke-dasharray="4 4" opacity=".6"/><path d="M100 106 H220" stroke="var(--accent)" stroke-width="2"/></g>
 <g fill="currentColor" font-size="11" text-anchor="middle"><text x="160" y="24">Anchor</text><text x="54" y="110">Peer A</text><text x="266" y="110">Peer B</text>
-<text x="160" y="64" font-size="9.5" opacity=".7">find + signal</text><text x="160" y="100" font-size="9.5" fill="var(--accent)">WebRTC DataChannel</text>
-<text x="160" y="122" font-size="9" opacity=".7">direct, or relayed by a peer</text></g></svg>`
-function diagram () { const f = h('figure', { class: 'diagram' }); f.innerHTML = DIAGRAM; return f }
+<text x="160" y="64" font-size="9.5" opacity=".7">find + signal</text><text x="160" y="100" font-size="9.5" fill="var(--accent)">WebRTC or QUIC</text>
+<text x="160" y="122" font-size="9" opacity=".7">direct, or relayed</text></g></svg>`
+// The same for QUIC between Rust peers: the Beacon names the endpoint, and iroh finds the way.
+const QUIC_DIAGRAM = `<svg viewBox="0 0 320 176" role="img" aria-label="A Rust peer reads another's Beacon at an anchor, then connects over QUIC: directly, or through an iroh relay">
+<g fill="none" stroke="currentColor" stroke-width="1.2"><rect x="115" y="6" width="90" height="28" rx="8"/><rect x="8" y="74" width="92" height="28" rx="8"/><rect x="220" y="74" width="92" height="28" rx="8"/><rect x="115" y="142" width="90" height="28" rx="8"/>
+<path d="M54 74 L128 34 M266 74 L192 34" stroke-dasharray="4 4" opacity=".6"/><path d="M100 88 H220" stroke="var(--accent)" stroke-width="2"/><path d="M54 102 L115 150 M266 102 L205 150" stroke="var(--accent)" stroke-dasharray="4 4"/></g>
+<g fill="currentColor" font-size="11" text-anchor="middle"><text x="160" y="24">Anchor</text><text x="54" y="92">Rust peer A</text><text x="266" y="92">Rust peer B</text><text x="160" y="160">iroh relay</text>
+<text x="160" y="54" font-size="9.5" opacity=".7">Beacons</text><text x="160" y="82" font-size="9.5" fill="var(--accent)">QUIC, direct</text><text x="160" y="126" font-size="9" opacity=".7">when there is no direct way</text></g></svg>`
+function diagram (svg = DIAGRAM) { const f = h('figure', { class: 'diagram' }); f.innerHTML = svg; return f }
 
 function landing () {
   return h('article', {},
     live(),
     h('p', { class: 'lead' }, 'CORVAX lets people and programs find each other by a key or a topic and talk directly. No account, and no central server required.'),
-    h('ul', {}, ['Your address is a key made in your browser. Nothing to sign up for.', 'Messages are end-to-end encrypted; connections are direct WebRTC, or relayed by another peer.', 'Anchors only introduce peers; they are ordinary peers anyone can run, never in the data path.', 'No anchor in reach? Connected peers do the same job for each other, and two peers can link by hand with two short codes.'].map(t => h('li', {}, t))),
+    h('ul', {}, ['Your address is a key made in your browser. Nothing to sign up for.', 'Messages are end-to-end encrypted; connections are direct, or relayed when there is no direct way.', 'Anchors only introduce peers; they are ordinary peers anyone can run, never in the data path.', 'No anchor in reach? Connected peers do the same job for each other, and two peers can link by hand with two short codes.'].map(t => h('li', {}, t))),
     diagram(),
     h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: '#docs/start' }, 'Get started'), h('a', { class: 'btn', href: '#app' }, 'Try the live app'), h('a', { class: 'btn', href: '#docs' }, 'Read the docs')),
     h('div', { class: 'cards' },
       h('div', { class: 'card' }, h('b', {}, 'JavaScript'), h('span', {}, 'Browsers (no build step), Node ≥ 22, Bun and Deno. Zero runtime dependencies. '), h('a', { href: '#docs/api' }, 'API')),
-      h('div', { class: 'card' }, h('b', {}, 'Rust'), h('span', {}, 'The corvax crate: desktops, servers, ESP32. Same protocol, same test vectors. '), h('a', { href: '#docs/rust' }, 'Rust docs')),
+      h('div', { class: 'card' }, h('b', {}, 'Rust'), h('span', {}, 'The corvax crate: desktops and servers. Same protocol, same test vectors. '), h('a', { href: '#docs/rust' }, 'Rust docs')),
+      h('div', { class: 'card' }, h('b', {}, 'QUIC and rooms'), h('span', {}, 'New for Rust apps: connections through iroh, and signed messages to everyone in a topic. '), h('a', { href: '#docs/quic' }, 'How')),
       h('div', { class: 'card' }, h('b', {}, 'Post boxes and topics'), h('span', {}, 'Sealed messages wait up to 7 days for peers that are offline; signed presence finds everyone in a topic. '), h('a', { href: '#docs/messaging' }, 'How')),
       h('div', { class: 'card' }, h('b', {}, 'Run an anchor'), h('span', {}, 'npx @sloev/corvax node, or a Cloudflare Worker like this one. '), h('a', { href: '#docs/node' }, 'Run a node'))),
     h('h2', {}, 'Example: a live visitor counter'),
@@ -748,7 +755,7 @@ function docsView () {
   art.innerHTML = page.html
   for (const pre of art.querySelectorAll('pre.code')) pre.replaceWith(code(pre.textContent))
   for (const slot of art.querySelectorAll('[data-slot]')) {
-    slot.replaceWith(...[].concat(slot.dataset.slot === 'diagram' ? diagram() : slot.dataset.slot === 'api' ? apiRef() : []))
+    slot.replaceWith(...[].concat(slot.dataset.slot === 'diagram' ? diagram() : slot.dataset.slot === 'quic' ? diagram(QUIC_DIAGRAM) : slot.dataset.slot === 'api' ? apiRef() : []))
   }
   art.prepend(h('h1', {}, page.title))
   const prev = pages[i - 1], next = pages[i + 1]
