@@ -19,8 +19,11 @@ drag() { local h; h=$(adb shell wm size | tail -1 | grep -oE '[0-9]+$'); adb she
 sees() {
   local i; for i in $(seq 20); do
     local x; x=$(screen); grep -qF "text=\"$1" <<< "$x" && return
-    # Android's own launcher can freeze on a slow computer, and its box covers our app. Ours may not: see the end
-    if grep -q "launcher isn't responding" <<< "${x,,}"; then at "$x" Wait; sleep 2; continue; fi
+    # another app can freeze on a slow computer, and its box covers ours. CORVAX may not: see also the end
+    if grep -q "isn't responding" <<< "$x"; then
+      if grep -q "CORVAX isn't responding" <<< "$x"; then echo "CORVAX froze"; exit 1; fi
+      at "$x" Wait; sleep 2; continue
+    fi
     if [ "$i" -gt 11 ]; then drag 4 7; elif [ "$i" -gt 3 ]; then drag 7 4; fi; sleep 1
   done; echo "the screen doesn't show: $1"; screen | grep -oE 'text="[^"]+"'; exit 1; }
 # tap the middle of a text on a screen that was read
