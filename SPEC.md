@@ -379,3 +379,27 @@ m3            64333a73696736343a95e3c556f179adccbc7cde6befb524541cb12843e105a376
 frame "hi"    00000002006869
 m1 sent on cx 010000007d016431 … (the channel byte 01, the frame header, then m1)
 ```
+
+### Rooms: messages to a topic between native peers
+
+Everyone who joined the same topic name gets what any of them sends. iroh-gossip carries the messages over QUIC, so **only native peers with this transport take part**. The broadcasts of §7 are a different path, over WebRTC topic links, and nothing passes from one to the other.
+
+- **Protocol:** iroh-gossip under the ALPN `cx-gossip/1`, with the topic id of §6 as its topic and a limit of 17 408 bytes per encoded message.
+- **Members** are found through the presence records of §6: a member that takes connections publishes one, renews it every 5 min and withdraws it when it leaves. Readers go from the record's key to its Beacon, and from its `q` to the endpoint.
+
+```
+message = bencode { b: body 1–16384 B, f: ed_pub of the sender, i: 16 random bytes, s: sig, ts: ms }
+sig     = Ed25519 by f("cx-gm" ‖ bencode{ b, f, i, t: topic id, ts })
+```
+- **Drop when:** it is malformed, the body is empty or too long, `ts` is more than 5 min from the reader's clock, (`f`, `i`) was seen in the last 10 min, the signature is wrong, or `f` sent more than 30 in the last minute. Only messages with a good signature count towards that.
+- Every reader checks for itself. iroh-gossip passes messages on before they are checked, so these limits protect the app, not the bandwidth of the members.
+- Messages are signed, not secret: joining takes only the name. No history, acknowledgements or ordering.
+
+**Example:** topic `lobby`, the sender has seed `01`×32, `i` is `07`×16, `ts` is 1800000000000, and the body is `hi`.
+```
+topic id      9b084730117dfaf593a03d7a8d117189350e893d6e3a5c984b688ea7af443fb2
+message       64313a62323a6869313a6633323af941d2343ef6347ae213d9dd670b13fdb18d7ae308ba9dad13b2237d2e00aa15313a
+              6931363a07070707070707070707070707070707313a7336343a3f73aa75594324953260aaebfd70e8dd649b2ffd1c8d
+              cb00cb3acde892c2af68a7372f3f5606ca51c234e9cb5e57a694ee7be61117677513dbe13c6ee4349e09323a74736931
+              3830303030303030303030306565
+```
