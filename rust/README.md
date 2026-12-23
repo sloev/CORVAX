@@ -31,6 +31,21 @@ publish(&net, "https://corvax.sloev.workers.dev", &[rec], timeout)?;
 let others = find(&net, "https://corvax.sloev.workers.dev", &[t], now, timeout)?;   // verified, live records
 ```
 
+**Connections** look the same on every transport ([SPEC §16](../SPEC.md)): `conn::Transport` opens them by CORVAX address, and `conn::Connection` sends and receives whole messages. `rtc::WebRtc` is the WebRTC one:
+
+```rust
+use corvax::{conn::{code, Transport}, rtc::WebRtc};
+let t = WebRtc::new(&peer);                      // after peer.publish() and peer.listen()
+t.listen(&["chat"]);                             // take plain connections, and those for the app protocol "chat"
+let c = t.connect(address, Some("chat"), Duration::from_secs(20))?;
+c.send("hello".into())?;                         // text or bytes, up to c.max_message()
+let reply = c.recv(Duration::from_secs(5))?;
+c.close(code::DONE, "");
+```
+`Peer::connect`, `Conn` and `Event::{Open, Data, Closed}` still work, and stay for one more release.
+
+A new transport runs through `testing::check_transport` (feature `testing`), which holds what every one must do. `testing::LocalAnchor` is an anchor in memory, so those tests need no network.
+
 ## ESP32-S3
 
 ```sh
