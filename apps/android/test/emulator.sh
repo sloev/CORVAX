@@ -18,10 +18,14 @@ screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; a
 drag() { local h; h=$(adb shell wm size | tail -1 | grep -oE '[0-9]+$'); adb shell input swipe 20 $((h * $1 / 10)) 20 $((h * $2 / 10)) 600; }
 sees() {
   local i; for i in $(seq 20); do
-    screen | grep -qF "text=\"$1" && return
+    local x; x=$(screen); grep -qF "text=\"$1" <<< "$x" && return
+    # Android's own launcher can freeze on a slow computer, and its box covers our app. Ours may not: see the end
+    if grep -q "launcher isn't responding" <<< "${x,,}"; then at "$x" Wait; sleep 2; continue; fi
     if [ "$i" -gt 11 ]; then drag 4 7; elif [ "$i" -gt 3 ]; then drag 7 4; fi; sleep 1
   done; echo "the screen doesn't show: $1"; screen | grep -oE 'text="[^"]+"'; exit 1; }
-tap() { sees "$1"; local b; b=$(screen | grep -oE "text=\"$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '\[[0-9,]+\]\[[0-9,]+\]$' | tr -c '0-9\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+# tap the middle of a text on a screen that was read
+at() { local b; b=$(grep -oE "text=\"$2\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" <<< "$1" | head -1 | grep -oE '\[[0-9,]+\]\[[0-9,]+\]$' | tr -c '0-9\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+tap() { sees "$1"; at "$(screen)" "$1"; }
 version() { adb shell dumpsys package $APP | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2; }
 start() { adb shell am start -W -n $APP/.MainActivity > /dev/null; }
 
@@ -88,4 +92,6 @@ if page reach "$TO" "$KEY/token"; then echo "still allowed"; exit 1; fi
 echo "== another app has the port"
 adb shell am force-stop $APP; adb shell "nohup toybox nc -s 127.0.0.1 -p 4799 -L cat > /dev/null 2>&1 &"; sleep 1; start; sees "Another app is in the way"; shot port
 adb shell pkill -f 4799 || true; adb shell input keyevent KEYCODE_HOME; sleep 1; start; sees Ready
+echo "== CORVAX never crashed or froze"
+if adb logcat -d -b events -b crash | grep -E "am_(crash|anr).*$APP|Process: $APP"; then exit 1; fi
 echo "ALL PASSED"
