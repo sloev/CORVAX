@@ -21,7 +21,7 @@ export function stats (anchor, { inboxes, store, bridges, extra = {} }) {
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
-const DESC = 'Find any peer by its key or a topic, from any runtime, and talk directly over WebRTC. No account, no central server required.'
+const DESC = 'Find any peer by its key or a topic, from any runtime, and talk directly over WebRTC or QUIC. No account, no central server required.'
 export const LINKS = { Docs: '/#docs', GitHub: 'https://github.com/sloev/CORVAX', npm: 'https://www.npmjs.com/package/@sloev/corvax', 'crates.io': 'https://crates.io/crates/corvax', 'Buy me a coffee ☕': 'https://buymeacoffee.com/sloev' }
 
 export function homepage ({ origin, line, anchor, services = [], uptime = 0, anchors = '', stats = {} }) {
@@ -41,7 +41,7 @@ export function homepage ({ origin, line, anchor, services = [], uptime = 0, anc
 <noscript><style>#anchors{display:block}</style></noscript>
 <script type="module" src="/cx/app.js"></script>
 <body data-origin="${esc(origin)}" data-line="${esc(line)}" data-anchor="${anchor ? 1 : 0}" data-services="${esc(services.join(','))}" data-uptime="${Math.round(uptime / 1000)}" data-stats="${esc(JSON.stringify(stats))}" data-links="${esc(JSON.stringify(LINKS))}">
-<noscript><p>CORVAX ${anchor ? 'anchor' : 'node'}: find peers by key or topic and open WebRTC DataChannels. ${Object.entries(LINKS).map(([k, v]) => `<a href="${v}">${k}</a>`).join(' · ')}. Known anchors:</p></noscript>
+<noscript><p>CORVAX ${anchor ? 'anchor' : 'node'}: find peers by key or topic and connect to them over WebRTC or QUIC. ${Object.entries(LINKS).map(([k, v]) => `<a href="${v}">${k}</a>`).join(' · ')}. Known anchors:</p></noscript>
 <pre id="anchors">${esc(anchors || line)}</pre>
 </body>
 </html>

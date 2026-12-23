@@ -74,4 +74,5 @@ const room = joinRoom({ appId: 'my-app' }, 'lobby')
 ## Versions
 
 Every release is `0.1.N` on npm; `@sloev/corvax@0.1` follows them, pin with `@sloev/corvax@0.1.N`.
-The Rust crate is [`corvax` on crates.io](https://crates.io/crates/corvax).
+The Rust crates are [`corvax`](https://crates.io/crates/corvax) and, for QUIC and rooms, [`corvax-iroh`](https://crates.io/crates/corvax-iroh).
+What changed in them: the [changelog](https://github.com/sloev/CORVAX/blob/main/rust/CHANGELOG.md).

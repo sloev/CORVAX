@@ -3,19 +3,27 @@
 
 # CORVAX
 
-Find any peer by its key or by a topic, from any runtime, and open an encrypted WebRTC DataChannel to it: direct when possible, otherwise relayed through another peer.
+Find any peer by its key or by a topic, from any runtime, and open an encrypted connection to it: over WebRTC everywhere, and over QUIC between native Rust peers. Direct when possible, otherwise relayed.
 
 - **Addresses are keys** (Ed25519, 52 chars). Nothing to register, and they never expire.
 - **No central server required.** Anchors are ordinary peers that others can reach; anyone can run one, none is trusted, and they only introduce peers (never in the data path).
 - **Topics:** leased, signed presence plus short best-effort broadcasts.
 - **Zero runtime dependencies, no build step.** Runs in browsers, Node ≥ 22, Bun and Deno.
-- **Rust too:** the [`corvax` crate](rust/) (desktops, servers, ESP32) speaks the same protocol, checked against the same test vectors.
+- **Rust too:** the [`corvax` crate](https://crates.io/crates/corvax) (desktops, servers) speaks the same protocol, checked against the same test vectors.
+- **QUIC and rooms for native peers:** [`corvax-iroh`](https://crates.io/crates/corvax-iroh) connects Rust peers through [iroh](https://www.iroh.computer), and sends signed messages of up to 16 KiB to everyone in a topic.
 
 ```mermaid
-flowchart LR
-    A[Peer A] -. find + signal .-> N[Anchor]
-    B[Peer B] -. find + signal .-> N
-    A <== "WebRTC DataChannel (direct, or relayed by a peer)" ==> B
+flowchart TB
+    N["Anchor<br/>introduces peers"]
+    J["Browser, Node, Bun, Deno<br/>@sloev/corvax"]
+    J2["Another JS peer"]
+    R["Rust app<br/>corvax + corvax-iroh"]
+    R2["Another Rust app"]
+    J -. find + signal .-> N
+    R -. find + signal .-> N
+    J <== "WebRTC (direct, or relayed by a peer)" ==> J2
+    J <== "WebRTC (direct)" ==> R
+    R <== "QUIC (direct, or through an iroh relay)" ==> R2
 ```
 
 ## Use
@@ -53,11 +61,57 @@ await chess.broadcast({ move: 'e4' })          // ≤ 1 KB, best-effort, never s
 ### Rust
 
 ```toml
-corvax = { version = "0.2", default-features = false }   # without WebRTC; default features add DataChannels (str0m)
+corvax = "0.3"            # with WebRTC (str0m); default-features = false leaves it out
+corvax-iroh = "0.1"       # QUIC connections and rooms, through iroh (needs Rust 1.91)
 ```
 
-Identity, Beacons, sealed and kept messages, post boxes, topics, inboxes and (feature `webrtc`) DataChannels: see
-[`rust/`](rust/). It also builds for the ESP32-S3 ([status](rust/README.md)).
+```rust
+let quic = Quic::bind(&peer, key, Config { listen: Some(vec!["my-app/1".into()]), ..Default::default() })?;
+peer.publish(None)?;                                     // the Beacon now says how to reach us
+
+let c = quic.connect(&their_address, Some("my-app/1"), Duration::from_secs(20))?;
+c.send("hello".into())?;
+
+let room = quic.join("my-app/lobby")?;                   // everyone who joins this name
+room.send(b"hello, everyone")?;
+```
+
+Both sides prove their CORVAX address on every QUIC connection:
+
+```mermaid
+sequenceDiagram
+    participant D as D (dials)
+    participant N as Anchor
+    participant A as A (accepts)
+    A->>N: Beacon, with q = its QUIC endpoint, signed
+    D->>N: Beacon of A?
+    N-->>D: Beacon of A
+    D->>A: QUIC connection (direct, or through an iroh relay)
+    D->>A: hello: D's address, A's address, random bytes
+    A->>D: random bytes, signed by A's address key
+    D->>A: signed by D's address key
+    Note over D,A: both addresses proven: app messages flow
+```
+
+In a room, anchors say who is there, and members pass the messages on to each other:
+
+```mermaid
+flowchart TB
+    N["Anchor<br/>who is in the topic"]
+    A["Rust peer A"] <== "signed messages over QUIC" ==> B["Rust peer B"]
+    B <== "passed on" ==> C["Rust peer C"]
+    A & C -.-> N
+    B -. "I am here" .-> N
+```
+
+WebRTC and QUIC have the same interface in Rust, with the same tests. Browsers can't use QUIC here, and rooms reach
+native peers only; [`room()` and `broadcast()`](#helpers) in JS are a different path.
+
+**Status:** QUIC and rooms are new. The tests run several peers on one machine. Connections between real home networks
+and through iroh's public relays are **not tested yet**. The Rust WebRTC only reaches peers whose local addresses it can
+use, such as on the same network. The ESP32-S3 firmware doesn't build yet ([details](rust/README.md)).
+
+More: [Rust docs](https://corvax.sloev.workers.dev/#docs/rust), [`rust/`](rust/) and the [changelog](rust/CHANGELOG.md).
 
 ### Helpers
 
