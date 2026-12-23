@@ -34,7 +34,7 @@ Node ≥ 22, Bun, Deno and bundlers:
 npm i @sloev/corvax   # then: import { Peer } from '@sloev/corvax'   (Deno: 'npm:@sloev/corvax')
 ```
 
-Every green push to `main` releases `0.1.N` (npm, plus a GitHub release with the bundle; the 10 newest are kept, `latest` tags the newest). `@sloev/corvax@0.1` follows them; pin with `@sloev/corvax@0.1.N`. The full docs, including the JS reference, are on every anchor's homepage under **DOCS** ([corvax.sloev.workers.dev/#docs](https://corvax.sloev.workers.dev/#docs)).
+A maintainer releases `0.1.N` by running the `test` workflow by hand on `main`; when it is green, it publishes (npm, plus a GitHub release with the bundle; the 10 newest are kept, `latest` tags the newest). `@sloev/corvax@0.1` follows them; pin with `@sloev/corvax@0.1.N`. The full docs, including the JS reference, are on every anchor's homepage under **DOCS** ([corvax.sloev.workers.dev/#docs](https://corvax.sloev.workers.dev/#docs)).
 
 ```js
 const me = await Peer.create()                 // bootstraps from known anchors
