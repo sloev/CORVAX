@@ -173,12 +173,17 @@ async fn run(peer: Peer, conn: iroh::endpoint::Connection, s: Streams, state: Ar
             _ = tick.tick() => if limits.idle.is_some_and(|i| state.used.lock().unwrap().elapsed() > i) { state.ask(Closed::new(code::DONE, "idle")) },
         }
     };
+    let asked = state.asked.lock().unwrap().clone();
     let how = match first {
         // we close: what was queued goes first, and the other side ends its stream when it has read ours
         None => {
-            let how = state.asked.lock().unwrap().clone().unwrap_or_else(|| Closed::new(code::DONE, ""));
             let _ = tokio::time::timeout(FLUSH, async { let _ = (&mut writer).await; let _ = (&mut reader).await; }).await;
-            how
+            asked.unwrap_or_else(|| Closed::new(code::DONE, ""))
+        }
+        // we close too, and saw the other side's answer before our own request: it waits for our code
+        Some(FrameError::End) if asked.is_some() => {
+            let _ = tokio::time::timeout(FLUSH, &mut writer).await;
+            asked.unwrap()
         }
         Some(FrameError::Bad) => Closed::new(code::PROTOCOL, "bad frame"),
         Some(FrameError::Lost) => match tokio::time::timeout(FLUSH, conn.closed()).await { Ok(e) => why(&e), Err(_) => Closed::new(code::DONE, "lost") },

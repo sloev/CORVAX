@@ -4,6 +4,8 @@
 
 - `Quic::network_changed`: tell it that the device moved to another network. Only Android needs it.
 - `Link::received`: the bytes that arrived, to see early that a connection is dead.
+- Fixed: the code and reason of a close could get lost, and closing took 2 seconds, when the other side answered before
+  the closing side had noticed its own request.
 
 `corvax-bridge` is new and not published: it lets a web page talk to one allowed peer, for the CORVAX apps (SPEC §17).
 
