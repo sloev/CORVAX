@@ -1,0 +1,24 @@
+# The Rust half of the CORVAX Android app: what Kotlin calls. The work is in ../../../rust/corvax-bridge.
+[package]
+name = "corvax-android"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+corvax-bridge = { path = "../../../rust/corvax-bridge" }
+corvax-iroh = { path = "../../../rust/corvax-iroh" }
+jni = "0.21"
+qrcode = { version = "0.14", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

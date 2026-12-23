@@ -1,0 +1,24 @@
+[package]
+name = "corvax-bridge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+license = "MIT"
+description = "Lets a web page on this device talk to one CORVAX peer that the user allowed (SPEC §17). For the CORVAX apps."
+repository = "https://github.com/sloev/CORVAX"
+publish = false
+
+[dependencies]
+corvax = { path = "../corvax", version = "0.3", default-features = false }
+corvax-iroh = { path = "../corvax-iroh", version = "0.1" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tokio-tungstenite = "0.28"
+webpki-roots = "1"
+
+[dev-dependencies]
+corvax = { path = "../corvax", default-features = false, features = ["testing"] }

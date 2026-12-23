@@ -89,6 +89,9 @@ impl Link {
             None => Err(self.closed_async().await),        // the queue ends when the connection does
         }
     }
+    /// Bytes that arrived from the network so far, the transport's own packets included. After a change of network, a
+    /// connection for which this stands still is probably dead, long before it times out.
+    pub fn received(&self) -> u64 { self.conn.stats().udp_rx.bytes }
     /// How it ended, once it has.
     pub async fn closed_async(&self) -> Closed {
         match self.state.ended.subscribe().wait_for(Option::is_some).await { Ok(c) => c.clone().unwrap(), Err(_) => Closed::new(code::DONE, "") }

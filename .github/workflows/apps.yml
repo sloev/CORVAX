@@ -1,14 +1,15 @@
-# The CORVAX apps (apps/): a push that changes them builds every platform; if all build, ONE job replaces the rolling
+# The CORVAX desktop apps (apps/): a push that changes them builds every platform; if all build, ONE job replaces the rolling
 # release tagged `apps` (never marked latest: that's the library's). A failed platform publishes nothing, so the
 # `apps` release always has every download: https://github.com/sloev/CORVAX/releases/download/apps/<file>
-#   desktop: Windows (.exe), macOS (universal .dmg), Linux (.deb, .rpm) · android: a debug-signed preview APK
+#   desktop: Windows (.exe), macOS (universal .dmg), Linux (.deb, .rpm)
+# The Android app has releases of its own: apps/android/release.sh.
 # Minutes matter (macOS runners count 10×, Windows 2×): docs-only pushes don't build, a newer push cancels an older
 # run, and Rust, npm and Gradle are cached (apt is not: a stale apt cache 404s). Run by hand: Actions → release → Run workflow.
 name: apps
 on:
   push:
     branches: [main]
-    paths: ['apps/**', '!apps/android-test/**', '.github/workflows/apps.yml']
+    paths: ['apps/**', '!apps/android/**', '.github/workflows/apps.yml']
   workflow_dispatch:
 
 permissions: { contents: write }
@@ -45,24 +46,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "desktop-${{ matrix.os }}", path: "${{ matrix.files }}", if-no-files-found: error, retention-days: 1 }
 
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4        # caches Gradle, its dependencies and build outputs
-        with: { gradle-version: "8.11.1" }
-      - name: CORVAX core (from npm)
-        run: ./apps/fetch-corvax.sh
-      - run: gradle -p apps/android assembleDebug --build-cache
-      - run: cp apps/android/app/build/outputs/apk/debug/app-debug.apk corvax-android-preview.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: android, path: corvax-android-preview.apk, if-no-files-found: error, retention-days: 1 }
-
   publish:
-    needs: [desktop, android]                       # runs only when every build succeeded
+    needs: [desktop]                       # runs only when every build succeeded
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -79,6 +64,6 @@ jobs:
           # tagged on main as it is now: a tag on an older commit whose workflow files differ from main's is refused
           # to this token (it has no `workflows` permission), and the rolling release only needs to exist
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "CORVAX apps (build ${{ github.run_number }}, ${GITHUB_SHA::7})" --latest=false --target main --notes \
-            "CORVAX node apps: a CORVAX node in the background, the CORVAX app in a window. Rebuilt whenever apps/ changes.
-          Windows: .exe installer · macOS: .dmg (Apple silicon and Intel) · Linux: .deb or .rpm · Android: corvax-android-preview.apk (preview, not yet tested on devices).
+            "CORVAX desktop apps: a CORVAX node in the background, the CORVAX app in a window. Rebuilt whenever apps/ changes.
+          Windows: .exe installer · macOS: .dmg (Apple silicon and Intel) · Linux: .deb or .rpm. Android: https://github.com/sloev/CORVAX/releases/tag/android
           Unsigned builds: on macOS right-click → Open the first time; on Windows choose \"More info\" → \"Run anyway\"."
