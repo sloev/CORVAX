@@ -9,4 +9,7 @@
     <color name="on_accent">#171B2B</color>
     <color name="good">#6FD394</color>
     <color name="bad">#FF9A8F</color>
+    <color name="some">#FACC0A</color>
+    <color name="received">#5B9BEA</color>
+    <color name="sent">#E07B3C</color>
 </resources>

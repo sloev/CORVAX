@@ -64,6 +64,9 @@ pub extern "system" fn Java_io_github_sloev_corvax_Core_stop(_: JNIEnv, _: JClas
 /// JSON: address, question, grants. "" while it isn't running.
 #[no_mangle]
 pub extern "system" fn Java_io_github_sloev_corvax_Core_status(env: JNIEnv, _: JClass) -> jstring { give(env, running().map(|r| r.1.status().to_string()).unwrap_or_default()) }
+/// JSON: how much went each way in the last hour, by grant. "" while it isn't running.
+#[no_mangle]
+pub extern "system" fn Java_io_github_sloev_corvax_Core_traffic(env: JNIEnv, _: JClass) -> jstring { give(env, running().map(|r| r.1.traffic().to_string()).unwrap_or_default()) }
 /// The newest line first. Each starts with the time in seconds.
 #[no_mangle]
 pub extern "system" fn Java_io_github_sloev_corvax_Core_log(env: JNIEnv, _: JClass) -> jstring { give(env, running().map(|r| r.1.log().join("\n")).unwrap_or_default()) }

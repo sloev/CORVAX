@@ -10,6 +10,8 @@ object Core {
     @JvmStatic external fun stop()
     /** JSON, or "" while it isn't running. */
     @JvmStatic external fun status(): String
+    /** JSON: how much went each way in the last hour. "" while it isn't running. */
+    @JvmStatic external fun traffic(): String
     @JvmStatic external fun log(): String
     /** Waits up to a minute for something new. */
     @JvmStatic external fun changed(seen: Long): Long

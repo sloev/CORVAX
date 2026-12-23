@@ -39,6 +39,9 @@ jobs:
           make ours 1 ""
           make ours 2 "-PcorvaxCode=1000 -PcorvaxName=9.9.9"
           make theirs other "-PcorvaxCode=1000 -PcorvaxName=9.9.9"
+      # Gradle and Kotlin stay in the background with some GB of memory, and the emulator then freezes
+      - name: Make room for the emulator
+        run: gradle --stop; pkill -f KotlinCompileDaemon || true; free -m
       - name: Let the emulator use the processor's virtualization
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2

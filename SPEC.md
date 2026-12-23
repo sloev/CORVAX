@@ -416,8 +416,9 @@ A CORVAX app on a device lets a web page on the same device talk to one peer tha
 
 **The first message is the page's,** within 10 s:
 ```
-{ t: "hello", v: 1, to: address of the peer, ap: app protocol (§7), 1–64 printable ASCII, ask: 16–64 characters made at random by the page, token? }
+{ t: "hello", v: 1, to: address of the peer, ap: app protocol (§7), 1–64 printable ASCII, ask: 16–64 characters made at random by the page, token?, page? }
 ```
+`page` is where the app's list opens the website: an address on the page's own origin, at most 1024 printable ASCII characters. The app leaves out any other.
 
 | The app answers | Meaning |
 |---|---|
