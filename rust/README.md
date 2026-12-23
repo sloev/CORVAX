@@ -9,6 +9,7 @@ The CORVAX protocol for devices that can't run the JS core, with **WebRTC DataCh
 | Crate | What |
 |---|---|
 | `corvax` | identity, signatures, sealed messages (plain, compressed, kept), Beacons, anchor lines, KRPC over HTTP, topics (ids, signed provider records, `cx_tpub`/`cx_tfind`), a peer (join, publish, resolve, inbox polls, send), mesh queries on the control channel, WebRTC (answer and dial, channels 0 `app` and 1 `cx`) |
+| `corvax-iroh` | QUIC connections and topic messages between native peers through iroh, by CORVAX address (SPEC §16); not for browsers or ESP32 |
 | `corvax-cli` | `corvax-rs "<anchor line>" [name]`: the peer on a desktop (3.9 MB); echoes messages, prints DataChannel data |
 | `esp32` | firmware for the ESP32-S3 (PSRAM recommended): Wi-Fi, identity in NVS, HTTPS anchors, accepts DataChannels |
 
@@ -30,6 +31,21 @@ let rec = Record::make(t, my_pub, seq, now + LEASE_MS, |m| my_key.sign(m));
 publish(&net, "https://corvax.sloev.workers.dev", &[rec], timeout)?;
 let others = find(&net, "https://corvax.sloev.workers.dev", &[t], now, timeout)?;   // verified, live records
 ```
+
+**Connections** look the same on every transport ([SPEC §16](../SPEC.md)): `conn::Transport` opens them by CORVAX address, and `conn::Connection` sends and receives whole messages. `rtc::WebRtc` is the WebRTC one:
+
+```rust
+use corvax::{conn::{code, Transport}, rtc::WebRtc};
+let t = WebRtc::new(&peer);                      // after peer.publish() and peer.listen()
+t.listen(&["chat"]);                             // take plain connections, and those for the app protocol "chat"
+let c = t.connect(address, Some("chat"), Duration::from_secs(20))?;
+c.send("hello".into())?;                         // text or bytes, up to c.max_message()
+let reply = c.recv(Duration::from_secs(5))?;
+c.close(code::DONE, "");
+```
+`Peer::connect`, `Conn` and `Event::{Open, Data, Closed}` still work, and stay for one more release.
+
+A new transport runs through `testing::check_transport` (feature `testing`), which holds what every one must do. `testing::LocalAnchor` is an anchor in memory, so those tests need no network.
 
 ## ESP32-S3
 

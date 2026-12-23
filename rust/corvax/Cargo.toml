@@ -1,9 +1,9 @@
 [package]
 name = "corvax"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
-description = "CORVAX in Rust: find any peer by its key or a topic, sealed messages, post boxes for offline peers, WebRTC DataChannels. Runs on desktops and ESP32."
+description = "CORVAX in Rust: find any peer by its key or a topic, sealed messages, post boxes for offline peers, connections over WebRTC. Runs on desktops and ESP32."
 repository = "https://github.com/sloev/CORVAX"
 homepage = "https://corvax.sloev.workers.dev"
 documentation = "https://docs.rs/corvax"
@@ -11,15 +11,21 @@ readme = "README.md"
 keywords = ["p2p", "webrtc", "discovery", "signalling", "esp32"]
 categories = ["network-programming", "cryptography", "embedded"]
 autotests = false
+exclude = ["tests/"]          # the conformance test reads ../../test/vectors.json in the CORVAX repo (CI runs it)
 
 [[test]]
 name = "vectors"
 path = "tests/vectors.rs"
-exclude = ["tests/"]          # its conformance test reads ../../test/vectors.json in the CORVAX repo (CI runs it)
+
+[[test]]
+name = "webrtc"
+path = "tests/webrtc.rs"
+required-features = ["webrtc", "testing"]
 
 [features]
 default = ["webrtc"]
 webrtc = ["dep:str0m"]          # DataChannels via str0m with its pure-Rust crypto (no OpenSSL): runs on ESP-IDF
+testing = []                    # an anchor in memory and the tests every transport must pass, for use in tests
 
 [dependencies]
 ed25519-dalek = { version = "2", default-features = false, features = ["std", "zeroize"] }
@@ -35,3 +41,6 @@ miniz_oxide = "0.8"
 unicode-normalization = "0.1"
 log = "0.4"
 str0m = { version = "0.25", default-features = false, features = ["rust-crypto"], optional = true }
+
+[dev-dependencies]
+corvax = { path = ".", features = ["testing"] }     # so that a plain `cargo test` runs the transport tests

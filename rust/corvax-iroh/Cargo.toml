@@ -1,0 +1,24 @@
+[package]
+name = "corvax-iroh"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+license = "MIT"
+description = "QUIC connections and topic messages between CORVAX peers, through iroh: connect by CORVAX address, with NAT traversal and relays."
+repository = "https://github.com/sloev/CORVAX"
+homepage = "https://corvax.sloev.workers.dev"
+documentation = "https://docs.rs/corvax-iroh"
+readme = "README.md"
+keywords = ["p2p", "quic", "iroh", "discovery"]
+categories = ["network-programming"]
+
+[dependencies]
+corvax = { path = "../corvax", version = "0.3", default-features = false }
+futures-lite = "2"
+iroh = "1.6"
+iroh-gossip = "0.103"
+log = "0.4"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+
+[dev-dependencies]
+corvax = { path = "../corvax", default-features = false, features = ["testing"] }
