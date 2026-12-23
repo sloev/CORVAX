@@ -35,7 +35,7 @@ class NodeService : Service() {
     override fun onCreate() {
         super.onCreate()
         channels(this)
-        val n = Notification.Builder(this, "running").setSmallIcon(R.drawable.small).setContentTitle("CORVAX is running").setContentIntent(open(this)).setOngoing(true).setShowWhen(false).build()
+        val n = running(Health.IDLE, "Starting…")
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
         thread(name = "corvax") {
             synchronized(NodeService) { if (alive) error = runCatching { Core.start(applicationContext, filesDir.path, Keys.secret(this)) }.getOrElse { it.message ?: it.toString() } }
@@ -43,8 +43,19 @@ class NodeService : Service() {
             if (error.isNotEmpty()) { stopSelf(); return@thread }
             getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networks)
             var seen = 0L
-            while (alive) { ask(); seen = Core.changed(seen) }
+            while (alive) { ask(); show(); seen = Core.changed(seen) }
         }
+    }
+    private fun running(h: Health, what: String) = Notification.Builder(this, "running").setSmallIcon(R.drawable.small).setColor(getColor(h.color)).setContentTitle("CORVAX is running")
+        .setContentText(what).setContentIntent(open(this)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build()
+    private var shown: Pair<Health, String>? = null
+    /** The status, in the notification and on the home screen. */
+    private fun show() {
+        val h = Health.of(Core.status())
+        if (h == shown || !alive) return
+        shown = h
+        getSystemService(NotificationManager::class.java).notify(1, running(h.first, h.second))
+        StatusWidget.update(this)
     }
     /** Show the question that is waiting, or take the notification away. */
     private fun ask() {
@@ -61,7 +72,7 @@ class NodeService : Service() {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networks) }
         getSystemService(NotificationManager::class.java).cancel(2)
         // not on the main thread: it may take a second
-        thread { synchronized(NodeService) { if (!wanted) Core.stop() } }
+        thread { synchronized(NodeService) { if (!wanted) Core.stop() }; StatusWidget.update(applicationContext) }
         super.onDestroy()
     }
 

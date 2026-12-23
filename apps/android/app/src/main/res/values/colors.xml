@@ -11,4 +11,8 @@
     <color name="on_accent">#FFFFFF</color>
     <color name="good">#1E7B45</color>
     <color name="bad">#B3261E</color>
+    <color name="some">#9A6B00</color>
+    <!-- the chart: told apart by people with any kind of color vision -->
+    <color name="received">#2A78D6</color>
+    <color name="sent">#C2571A</color>
 </resources>
