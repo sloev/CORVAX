@@ -1,5 +1,5 @@
 # The Rust crate (rust/): conformance with the JS core (test/vectors.json) on the host, then the ESP32-S3 firmware build.
-# Pull requests run the host tests only. Only when rust/ or the vectors change; Rust, the Xtensa toolchain and ESP-IDF are cached. Firmware is attached as an artifact.
+# Pull requests run the host tests, and check that the crates can be published. Only when rust/ or the vectors change; Rust, the Xtensa toolchain and ESP-IDF are cached. Firmware is attached as an artifact.
 name: rust
 on:
   pull_request:
@@ -23,6 +23,18 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: rust, cache-on-failure: true }
       - run: cargo test --release
+        working-directory: rust
+
+  # The owner publishes by hand (rust/CHANGELOG.md); this only checks that it would work. It uploads nothing.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-on-failure: true }
+      - run: cargo publish --dry-run -p corvax -p corvax-iroh
         working-directory: rust
 
   esp32s3:
