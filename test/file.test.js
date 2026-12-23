@@ -103,8 +103,9 @@ test('files on disk: a folder is sent, saved with its paths, and a restarted dow
   await writeFile(join(dir, 'a.txt'), 'track one'); await writeFile(join(dir, 'cd2', 'b.bin'), big)
   const list = await fileSources(dir)
   assert.deepEqual(list.map(f => f.path).sort(), ['album/a.txt', 'album/cd2/b.bin'])
-  let reads = 0
-  for (const f of list) { const read = f.read; f.read = (p, l) => { reads++; return read(p, l) } }
+  let reads = 0, release
+  const gate = new Promise(resolve => { release = resolve })                   // holds the sender at its third block, so the first attempt can't finish
+  for (const f of list) { const read = f.read; f.read = async (p, l) => { if (++reads >= 3) await gate; return read(p, l) } }
   const s = A.share(list)
   t.after(() => s.close())
   // first attempt: stopped after a few blocks (as if the receiver quit)
@@ -113,9 +114,10 @@ test('files on disk: a folder is sent, saved with its paths, and a restarted dow
   const first = r1.save(toDirectory(to), { only: [i] }).catch(e => e)
   await until(() => reads >= 3)
   r1.close()
+  release()
   assert.equal((await first).code, 'closed')
   const part = join(to, 'album', 'cd2', 'b.bin.part')
-  await until(async () => (await stat(part + '.have').catch(() => null))?.size > 0 || (await readdir(join(to, 'album', 'cd2'))).length >= 2)
+  await until(async () => (await stat(part + '.have').catch(() => null))?.size > 0)
   reads = 0
   const r2 = await B.files(A.address)
   const out = await r2.save(toDirectory(to))

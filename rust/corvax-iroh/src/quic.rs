@@ -160,6 +160,8 @@ impl Quic {
     pub fn add_route(&self, endpoint_id: [u8; 32], at: &[SocketAddr]) {
         if let Ok(id) = EndpointId::from_bytes(&endpoint_id) { self.0.routes.add_endpoint_info(at.iter().fold(EndpointAddr::new(id), |a, s| a.with_ip_addr(*s))) }
     }
+    /// The device moved to another network. Only needed on Android, where the system tells the app and nobody else.
+    pub async fn network_changed(&self) { self.0.ep.network_change().await }
     /// Close every connection and the endpoint. It takes up to 3 s, to deliver what was sent.
     pub async fn shutdown(&self) {
         self.0.peer.set_transport_field("q", None);
