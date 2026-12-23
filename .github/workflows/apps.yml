@@ -8,7 +8,7 @@ name: apps
 on:
   push:
     branches: [main]
-    paths: ['apps/**', '.github/workflows/apps.yml']
+    paths: ['apps/**', '!apps/android-test/**', '.github/workflows/apps.yml']
   workflow_dispatch:
 
 permissions: { contents: write }

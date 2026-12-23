@@ -1,0 +1,35 @@
+# The Rust half of the Android test app (CORVAX #29), and the peer it talks to. Never published.
+[package]
+name = "corvax-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "corvax-echo"
+
+[dependencies]
+corvax = { path = "../../../rust/corvax", default-features = false }
+corvax-iroh = { path = "../../../rust/corvax-iroh" }
+futures-util = "0.3"
+qrcode = { version = "0.14", default-features = false }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tokio-tungstenite = "0.28"
+webpki-roots = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
