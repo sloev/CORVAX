@@ -1,0 +1,55 @@
+# The Android app (apps/android): tried in an emulator, and built for phones. It publishes nothing: the APK for phones is an
+# unsigned artifact, and the owner's key signs it (apps/android/release.sh).
+name: android
+on:
+  pull_request:
+    paths: ['apps/android/**', 'rust/corvax/**', 'rust/corvax-iroh/**', 'rust/corvax-bridge/**', 'anchors.txt', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android" }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: "apps/android/rust\nrust", cache-on-failure: true }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: For phones, unsigned
+        run: cd apps/android && ./build.sh && cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/corvax-unsigned.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: corvax-android-unsigned, path: "${{ runner.temp }}/corvax-unsigned.apk", if-no-files-found: error, retention-days: 30 }
+      - name: The peer
+        run: cargo build --release --locked -p corvax-bridge --example echo --manifest-path rust/Cargo.toml
+      - name: For the emulator, two versions and one signed by somebody else, with keys that are thrown away
+        env: { CORVAX_KEYSTORE_PASSWORD: throwaway, CORVAX_KEY_ALIAS: k }
+        run: |
+          T="$RUNNER_TEMP/try"; mkdir -p "$T"; cp rust/target/release/examples/echo "$T/"
+          for k in ours theirs; do keytool -genkeypair -keystore "$T/$k.jks" -storepass throwaway -alias k -keyalg RSA -keysize 2048 -dname CN=$k 2>/dev/null; done
+          cd apps/android
+          make() { CORVAX_KEYSTORE="$T/$1.jks" GRADLE_ARGS="-PcorvaxUpdates=http://127.0.0.1:8088/ $3" ./build.sh x86_64 && cp app/build/outputs/apk/release/app-release.apk "$T/$2.apk"; }
+          make ours 1 ""
+          make ours 2 "-PcorvaxCode=1000 -PcorvaxName=9.9.9"
+          make theirs other "-PcorvaxCode=1000 -PcorvaxName=9.9.9"
+      - name: Let the emulator use the processor's virtualization
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { OUT: "${{ runner.temp }}/out" }
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          script: apps/android/test/emulator.sh "$RUNNER_TEMP/try"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: emulator-log, path: "${{ runner.temp }}/out", retention-days: 14 }

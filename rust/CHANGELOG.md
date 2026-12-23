@@ -1,5 +1,12 @@
 # Changes to the Rust crates
 
+## corvax-iroh 0.1.1
+
+- `Quic::network_changed`: tell it that the device moved to another network. Only Android needs it.
+- `Link::received`: the bytes that arrived, to see early that a connection is dead.
+
+`corvax-bridge` is new and not published: it lets a web page talk to one allowed peer, for the CORVAX apps (SPEC §17).
+
 ## corvax 0.3.0, corvax-iroh 0.1.0
 
 **New in `corvax`**
