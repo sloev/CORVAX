@@ -32,6 +32,8 @@ class Newer(val code: Long, val name: String, val url: String, val sha256: Strin
  */
 object Updater {
     private const val MAX = 200L shl 20
+    /** For the user: the texts of network errors are not. */
+    fun why(e: Throwable) = if (e is java.io.IOException) "GitHub didn't answer" else e.message ?: e.toString()
     private fun open(url: String): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 30000; c.useCaches = false
@@ -129,7 +131,7 @@ class UpdateJob : JobService() {
                     MainActivity.visible || inUse() -> again = true
                     else -> Updater.install(this, Updater.fetch(this, n))
                 }
-            }.onFailure { s.updateNote = "Looking for updates failed: ${it.message}" }
+            }.onFailure { s.updateNote = "Looking for updates failed: ${Updater.why(it)}" }
             jobFinished(p, again)
         }
         return true
