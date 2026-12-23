@@ -322,6 +322,7 @@ version = "0.2.0"
 dependencies = [
  "aes-gcm 0.10.3",
  "base64",
+ "corvax",
  "ed25519-dalek",
  "getrandom 0.2.17",
  "hkdf 0.12.4",
