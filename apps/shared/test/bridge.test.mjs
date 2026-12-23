@@ -10,7 +10,7 @@ import { startNode } from '../host-bridge.js'
 
 const b64 = b => Buffer.from(b).toString('base64'), unb64 = s => new Uint8Array(Buffer.from(s, 'base64'))
 
-// What desktop/src-tauri/src/main.rs and android/…/HostBridge.kt do, in Node.
+// What desktop/src-tauri/src/main.rs does, in Node.
 function simulatedNative () {
   const handlers = new Map(), emit = (e, p) => queueMicrotask(() => (handlers.get(e) || []).forEach(fn => fn(p)))
   const udp = new Map(), pending = new Map(), servers = new Map(), sockets = new Map(), kv = new Map()

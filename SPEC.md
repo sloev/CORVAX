@@ -403,3 +403,55 @@ message       64313a62323a6869313a6633323af941d2343ef6347ae213d9dd670b13fdb18d7a
               cb00cb3acde892c2af68a7372f3f5606ca51c234e9cb5e57a694ee7be61117677513dbe13c6ee4349e09323a74736931
               3830303030303030303030306565
 ```
+
+## 17. Local bridge: a web page and one allowed peer
+
+A CORVAX app on a device lets a web page on the same device talk to one peer that the user allowed. The page needs no key, no WebRTC and no anchors: the app holds the connection (§16). Nothing here goes over the network, except the connection to the peer.
+
+**Where:** a WebSocket at `ws://127.0.0.1:4799/bridge`, on loopback only. The port is that of the local node (§3); an app may offer the bridge without being a node. The handshake is refused with HTTP 403 unless
+- `Host` is `127.0.0.1` or `localhost` with the port. A name that somebody pointed at 127.0.0.1 (DNS rebinding) is refused.
+- `Origin` is an `https` origin. The app takes the page's origin from this header only, never from a message.
+
+**Frames:** text frames are JSON objects with a type `t`; unknown types and fields are ignored. Binary frames are the app's own binary messages.
+
+**The first message is the page's,** within 10 s:
+```
+{ t: "hello", v: 1, to: address of the peer, ap: app protocol (§7), 1–64 printable ASCII, ask: 16–64 characters made at random by the page, token? }
+```
+
+| The app answers | Meaning |
+|---|---|
+| `{ t: "ask" }` | the user is asked now. The page waits, and may offer a link that opens the app |
+| `{ t: "grant", token }` | the user allowed it. The page keeps `token` and sends it in every later `hello` |
+| `{ t: "refused" }` then close | the user said no, or didn't answer within 2 min, or this origin was refused less than 1 min ago |
+| `{ t: "busy" }` then close | another question is waiting, or too many pages are connected |
+| `{ t: "removed" }` then close | the token isn't valid for this origin, address and `ap`. The page forgets it, and asks again only when the user wants to |
+| `{ t: "bad" }` then close | not a valid `hello`, or a version the app doesn't speak: `v` holds the newest it does |
+
+**A grant** is one origin, one address and one `ap`. Nothing else is reachable with it.
+- The token is 32 random bytes in b64. The app keeps only its SHA-256. It is needed because another app on the device can send any `Origin` it likes.
+- A page may leave while the user is asked, since opening the app hides it. The question stays open. A page that comes back with the same origin, address, `ap` and `ask` within 5 min of the answer gets the token, once.
+- Until a page has a valid token, no answer depends on whether the peer exists, is online or is allowed for somebody else.
+
+**With a grant,** the app connects to the peer and tells the page:
+```
+{ t: "state", state: "connecting" | "connected" | "offline" | "refused", path?: "direct" | "relayed" }
+```
+- `offline`: the peer didn't answer, and the app keeps trying, with pauses from 1 s up to 30 s, and at once after a change of network. `refused`: the peer said no (§16, code 1). The app tries again every 30 s.
+- Each `connected` after a `connecting` is a new connection. What was under way on the one before may be lost.
+- The connection is closed when the page leaves. Another page with a grant for the same address and `ap` takes the place of the one before, which gets `{ t: "replaced" }`. It connects again only when the user returns to it.
+
+| Message | Direction | |
+|---|---|---|
+| `{ t: "send", id, d }` | page → app | send the text `d` to the peer |
+| `{ t: "sent", id }` | app → page | handed to the connection. That doesn't prove that it arrived |
+| `{ t: "lost", id, why }` | app → page | not sent: no connection, empty or over 1 MiB |
+| `{ t: "data", d }` | app → page | a text message from the peer |
+| binary frame | both | a binary message, unchanged. One that can't be sent is dropped |
+| `{ t: "ping" }` → `{ t: "pong" }` | page → app | is the app still there? |
+
+The app never sends a message again by itself. **For pages:** a browser may end the WebSocket of a page in the background without telling it in time, and sending on it then fails silently. When the page is shown again, send `ping` and open a new WebSocket if there is no `pong` within 2 s.
+
+**Limits:** 16 pages at once, 4 per origin · one question at a time · frames of 6 MiB + 1 KiB (a message of 1 MiB can grow to six times that as JSON) · a page that takes nothing for 10 s is disconnected.
+
+**Towards the peer,** the app uses an address of its own for the bridge. It is the same for every page, so a peer can recognise the device, and the user can show it to a peer that admits only known addresses.

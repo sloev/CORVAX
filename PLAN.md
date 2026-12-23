@@ -19,6 +19,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 10. **Local radios (apps):** BLE and Wi-Fi Direct between nearby devices (SPEC §12).
 12. **Routing and store-carry-forward:** messages cross ≤ 4 hops of connected peers on demand; kept messages wait and travel with peers until they arrive (SPEC §13–14).
 13. **Files:** any size, pulled in 1 MiB blocks over a connection of their own, hashed and written in place, resumed, relayed when they must be (SPEC §15).
+14. **Local bridge (apps):** a web page on the device talks to one peer that the user allowed, through the app's connection (SPEC §17).
 11. **Mesh services:** every peer is a small anchor for the peers connected to it: Beacons, anchor lists, message passing, topic storage. Links can be made by hand, with no anchor at all (SPEC §13).
 
 **One kind of peer.** An anchor is a peer that is publicly reachable and expected to stay online. Nothing else distinguishes it.
@@ -27,7 +28,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - anything on top of a DataChannel, except files (SPEC §15): the one bulk transfer everyone otherwise writes badly themselves
 - history, group encryption, rooms (except plain signed messages to a topic between native peers, SPEC §16); durable messaging beyond kept messages (≤ 7 days, ≤ 4 KB, best effort)
 - gossip of our own beyond bounded broadcast, routing beyond 4 hops or with idle announcements, reputation, incentives, telemetry, central services
-- our own WebRTC or QUIC stack, raw QUIC in browsers, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay`
+- our own WebRTC or QUIC stack, raw QUIC in browsers, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay` and the local bridge (SPEC §17)
 - BEP 5 as a topic index; a second full implementation (the Rust port in `rust/` is a conformance-tested subset for devices that can't run JS)
 
 ## Decisions
@@ -48,7 +49,9 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | `werift` as the default native WebRTC, injectable | Pure JS on Node, Bun and Deno |
 | Messages ≤ 16 KB sealed | Fits any WebRTC offer, Trystero's included (its signals measure 150 B – 1 KB) |
 | Trystero via its public `createTopicStrategy`, our own package | No fork, no relay; members by presence, signals mesh-first |
-| One JS core + hosts, not a native rewrite | One protocol implementation; apps stay small (system webview + a thin native shell) |
+| One JS core + hosts, not a native rewrite (except Android, below) | One protocol implementation; apps stay small (system webview + a thin native shell) |
+| The Android app is native: the Rust crates and native screens, no WebView | A phone app that a web page depends on must connect fast and survive in the background. The JS core stays the reference everywhere else, and desktop keeps it |
+| The bridge is a WebSocket on 127.0.0.1, not WebRTC | Works after one question from the browser, with no signalling; the app does the networking |
 | Apps live in `apps/` (moved from `sloev/corvax-native`) | One repo; the npm package still ships only the library |
 | Peers serve what anchors serve, over WebRTC | A connected network survives losing every anchor; all nodes have the same features |
 | Inbox anchors by XOR distance among the good ones; dead inboxes replaced | Load spreads over all anchors instead of the top two; peers stay reachable |
@@ -78,7 +81,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | 5 | here | Local node: apps find `127.0.0.1:4799` (native by default, browsers `local: true`), never shared; loopback allowed on https pages | ✅ |
 | 6 | here | SPEC §10–12, README, DOX, release job publishes the transport; `dist/corvax-node.min.js` (70 KB) for app hosts | ✅ (the transport's first npm version is published by hand) |
 | 7 | apps/desktop | Desktop app (Tauri v2): the core in a hidden webview, Rust host (UDP, HTTP long polls, WebSocket, kv, DNS), tray, autostart, App Nap off; ≤ 8 MB | ✅ built on Linux: **4.6 MB**; run headless, it serves the node and other CORVAX apps use it as their local node. macOS/Windows not yet built |
-| 8 | apps/android | Android app: foreground service (`connectedDevice`) with a headless WebView, Kotlin host, BLE (KRPC as `ble:<id>`) + Wi-Fi Direct; APK ≤ 6 MB; GitHub + F-Droid | sketched (not built: no Android SDK here) |
+| 8 | apps/android | Android app: native, on the Rust crates, with the local bridge (SPEC §17), updates from GitHub, no WebView. The radios (BLE, Wi-Fi Direct) and the local node come later | ✅ tried in an Android 15 emulator; the connection itself also on a real phone, on Wi-Fi and 4G |
 | 9 | upstream | Trystero issue with design and numbers, then a PR as the maintainer prefers | after 2 releases of the transport |
 
 ## Status
@@ -97,4 +100,4 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - [ ] Firefox and WebKit (CI, run by hand), real Safari
 - [ ] Two browsers on two real networks
 - [ ] A live run on the Mainline DHT (needs outbound UDP)
-- [ ] Apps ([`apps/`](apps/)): desktop on macOS and Windows; Android build, 24 h background test, offline mesh between two phones
+- [ ] Apps ([`apps/`](apps/)): desktop on macOS and Windows; Android: a night in the background, a local node, offline mesh between two phones

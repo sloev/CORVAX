@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the hooded head and its nose, in one color: for the status bar and themed icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M4,21 C4,17 5,15.500 5.500,14 C4.500,11 5,8 7,6 L4.500,4.200 C7,2.500 10,2.200 12.500,3 C15,3.800 16.500,6 16.800,9 L23,13 C21,13.800 18.500,13.800 16.500,13.200 C16.300,14.200 16,15 15.500,15.800 C17,17 18,18.800 18,21 Z M12.200,7.300 C10.300,7.300 9.200,9 9.200,11.200 C9.200,13.600 10.700,15.300 12.500,15.300 C14,15.300 14.800,14 15,12.500 L15,8.900 C14.500,7.900 13.500,7.300 12.200,7.300 Z" />
+</vector>
