@@ -37,7 +37,7 @@ export function homepage ({ origin, line, anchor, services = [], uptime = 0, anc
 <meta property="og:description" content="${DESC}">
 <meta property="og:image" content="${esc(origin)}/og.png">
 <meta name="twitter:card" content="summary">
-<style>body{background:#fcfbf8;color:#17181c}@media (prefers-color-scheme:dark){body{background:#121317;color:#ecebe7}}#anchors{display:none}</style>
+<style>:root{color-scheme:only light}body{background:#fcfbf8;color:#17181c}#anchors{display:none}</style>
 <noscript><style>#anchors{display:block}</style></noscript>
 <script type="module" src="/cx/app.js"></script>
 <body data-origin="${esc(origin)}" data-line="${esc(line)}" data-anchor="${anchor ? 1 : 0}" data-services="${esc(services.join(','))}" data-uptime="${Math.round(uptime / 1000)}" data-stats="${esc(JSON.stringify(stats))}" data-links="${esc(JSON.stringify(LINKS))}">
