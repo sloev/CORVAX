@@ -84,7 +84,7 @@ class NodeService : Service() {
         fun start(c: Context) { wanted = true; error = ""; c.startForegroundService(Intent(c, NodeService::class.java)) }
         fun stop(c: Context) { wanted = false; c.stopService(Intent(c, NodeService::class.java)) }
         fun open(c: Context): PendingIntent = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        /** Without the phone's dot on the icon: it is often red, and looks like CORVAX's status. A channel can't change that later, so those from before 0.4.1 go. */
+        /** Without the phone's dot on the icon: it is often red, and looks like CORVAX's status. A channel can't change that later, so those from before 0.4.0 go. */
         fun channels(c: Context) {
             val m = c.getSystemService(NotificationManager::class.java)
             m.createNotificationChannels(listOf(

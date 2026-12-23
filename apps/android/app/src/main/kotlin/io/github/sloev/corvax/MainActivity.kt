@@ -112,7 +112,7 @@ class MainActivity : Activity() {
     // ---- what is on the screen ----
     private fun tick() {
         val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, StatusWidget.missing(this), Icons.seen, System.currentTimeMillis() / 60000).joinToString("|")
-        if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 900) traffic()
+        if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 900) traffic(SystemClock.elapsedRealtime() - said > 3000)
         main.postDelayed(::tick, 500)
     }
     private fun draw() {
@@ -242,19 +242,22 @@ class MainActivity : Activity() {
         for ((what, value) in listOf("Status" to text(now, 15f), "Last activity" to last, "Computer" to text(short(o.getString("address")), 15f, mono = true), "Address" to text(page.substringBefore('#').substringBefore('?'), 15f)))
             details.add(row().apply { addView(text(what, 15f, R.color.soft), LinearLayout.LayoutParams(dp(112), WRAP_CONTENT)); addView(value, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }, 8)
         add(details)
-        charts.add { t ->
-            val hour = Traffic(t, "hour", id)
+        charts.add { t, words ->
             live.set(Traffic(t, "minute", id))
+            if (!words) return@add
+            val hour = Traffic(t, "hour", id)
             for ((a, what, n) in listOf(Triple(received, "received", hour.sum { it.received }), Triple(sent, "sent", hour.sum { it.sent }))) { a.first.text = size(n); a.first.contentDescription = "${size(n)} $what in the last hour" }
             if (id in expanded) { drawings.forEach { it.set(hour) }; last.text = ago(maxOf(o.getLong("used"), hour.last)) }
         }
     }
     private fun visit(page: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { Toast.makeText(this, "No browser can open it", Toast.LENGTH_LONG).show() } }
-    private val charts = mutableListOf<(JSONObject) -> Unit>()
+    private val charts = mutableListOf<(JSONObject, Boolean) -> Unit>()
     private var drawn = 0L
-    private fun traffic() {
-        drawn = SystemClock.elapsedRealtime()
-        if (charts.isNotEmpty()) Core.traffic().takeIf { it.isNotEmpty() }?.let(::JSONObject)?.let { t -> charts.forEach { it(t) } }
+    private var said = 0L
+    /** The live lines every second. The words less often: a screen reader hears of each change, and never gets to speak otherwise. */
+    private fun traffic(words: Boolean = true) {
+        drawn = SystemClock.elapsedRealtime(); if (words) said = drawn
+        if (charts.isNotEmpty()) Core.traffic().takeIf { it.isNotEmpty() }?.let(::JSONObject)?.let { t -> charts.forEach { it(t, words) } }
     }
     private fun ago(t: Long): CharSequence = if (System.currentTimeMillis() / 1000 - t < 60) "just now" else DateUtils.getRelativeTimeSpanString(t * 1000)
     private fun remove(o: JSONObject, name: String) { AlertDialog.Builder(this).setTitle("Remove $name?").setMessage("It can't reach the computer ${short(o.getString("address"))} any more, and has to ask you again next time. It was last used ${ago(o.getLong("used"))}.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> val id = o.getString("id"); Core.remove(id); expanded.remove(id); Icons.forget(applicationContext, id) }.open() }

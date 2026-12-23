@@ -1,6 +1,6 @@
 // Stands in for a web page:  node page.mjs refuse | ask <address> <file> | reach <address> <file> | stay <address> <file>
 // `ask` waits for the user's answer and keeps the token in <file>; `reach` uses it, and wants three replies.
-// `stay` talks for a minute, with messages of different sizes. Node 22 or later.
+// `stay` talks for 80 seconds, with messages of different sizes. Node 22 or later.
 import { request } from 'node:http'
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -26,14 +26,14 @@ if (mode === 'refuse') {
 }
 const token = mode !== 'ask' ? readFileSync(file, 'utf8') : undefined, began = Date.now()
 let good = 0
-const enough = mode === 'stay' ? 60 : 3
+const enough = mode === 'stay' ? 80 : 3
 while (good < enough) {
-  if (Date.now() - began > 90e3) fail('no replies for 90 s')
+  if (Date.now() - began > 120e3) fail('no replies for 120 s')
   const w = await open()
   if (w) await new Promise(done => {
     let sent = 0
     const next = () => { sent = Date.now(); w.send(JSON.stringify({ t: 'send', id: 1, d: sent + (mode === 'stay' ? ' '.repeat(Math.random() * 5000) : '') })) }
-    const late = setInterval(() => { if (sent && Date.now() - sent > 8000) { console.log('no reply for 8 s'); w.close() } if (Date.now() - began > 90e3) w.close() }, 500)
+    const late = setInterval(() => { if (sent && Date.now() - sent > 8000) { console.log('no reply for 8 s'); w.close() } if (Date.now() - began > 120e3) w.close() }, 500)
     w.onclose = () => { clearInterval(late); done() }
     w.onmessage = e => {
       const m = JSON.parse(e.data)
