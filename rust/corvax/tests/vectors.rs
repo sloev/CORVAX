@@ -115,3 +115,6 @@ fn topics() {
     }
     assert!(normalize("   ").is_none());
 }
+
+#[test]
+fn must_be_red() { panic!("on purpose") }

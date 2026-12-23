@@ -96,3 +96,6 @@ test('watch: snapshot, delta, coalescing, timeout, abort, epoch change, trimmed 
   assert.equal((await store.watch([t], c)).snap, 1, 'cursor older than the log → snapshot')
   assert.equal((await store.watch([t], `${store.epoch}:999999`)).snap, 1, 'cursor from the future → snapshot')
 })
+
+import { test as t0 } from 'node:test'
+t0('must be red', () => { throw new Error('on purpose') })
