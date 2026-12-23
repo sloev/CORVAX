@@ -1,0 +1,5 @@
+# What must pass before a change is pushed: one shell command per line, run from the repository root.
+npm ci --no-audit --no-fund
+npm run build
+npm test
+cargo test --manifest-path rust/Cargo.toml

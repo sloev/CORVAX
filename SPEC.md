@@ -27,6 +27,7 @@ x key     HKDF-SHA256(seed, info "cx/x25519")
 wire  sig 64 ‖ seq 8 (big-endian, µs) ‖ v       sig = Ed25519("3:seq" ‖ bencode(seq) ‖ "1:v" ‖ bencode(v))
 v     DNS response (≤ 1000 B) of TXT records named "_cx", each "key=value":
       x=<b64 x_pub>   c=<anchor line of an inbox> (0–2)   v=2 (reads compressed bodies and batched candidates)
+      q=<b64(QUIC endpoint ID 32 ‖ sig 64)>  accepts connections over QUIC (§16)
       other keys: application data
 ```
 
@@ -135,9 +136,9 @@ record = bencode { t: id, k: ed_pub, seq, exp, sig }    sig = Ed25519("cx-topic"
 - **Search:** own store + neighbours + 6 closest established + 2 random. Readers verify every record.
 - **Watch:** one `cx_twatch` per storage peer covering all of a reader's topics that map to it (each topic's 4 closest). A peer is skipped for 5 min after 3 failures.
 
-## 7. Connections
+## 7. Connections over WebRTC
 
-Each connection is standard WebRTC with negotiated DataChannels id 0 (payload) and id 1 `cx` (control). Signalling uses messages (§2) sent to the inboxes in the callee's Beacon:
+What a connection offers on every transport, and connections over QUIC, are in §16. Over WebRTC, each connection is standard WebRTC with negotiated DataChannels id 0 (payload) and id 1 `cx` (control). Signalling uses messages (§2) sent to the inboxes in the callee's Beacon:
 
 ```
 {cx:"offer", sid, sdp, p: "app"|"relay"|"topic", tp?, ap?}   {cx:"answer", sid, sdp}   {cx:"busy", sid}   {cx:"cand", sid, c, m, i}
@@ -294,3 +295,111 @@ binary     type 1 ‖ f u16 ‖ b u32 ‖ off u32 ‖ bytes  big-endian; type 1 
 - **Resume:** a lost connection is reopened (backoff 1–15 s, for 2 min); the receiver asks for the blocks it still lacks. While relayed, the receiver tries a direct connection every 30 s and moves the remaining requests to it.
 - **Who may fetch:** anyone who knows the sender's address while it shares. Contents are protected in transit by the connection (DTLS, or the relay's end-to-end frames).
 
+## 16. Connections on any transport
+
+A connection joins two addresses. Today it runs over WebRTC (§7) or over QUIC between native peers. An app sees the same thing on both.
+
+**What a connection offers:**
+
+| Part | Contract |
+|---|---|
+| Peer | the other side's address, proven before the app sees the connection |
+| Channels | two, both ways: `app` (the app's messages) and `cx` (control: mesh services, §13). Each is reliable and ordered. There is no order between the two |
+| Message | text (UTF-8) or binary, kept whole, 1 B to `max`. An empty one isn't portable: some WebRTC libraries drop it |
+| `max` | the largest message this connection takes: 1 MiB (2^20 B) on QUIC. On WebRTC, what the DataChannel takes (16 000 B when relayed as in §7), or 1 MiB when both sides announce `fr` |
+| Transport | `webrtc` or `quic`, and whether the path is direct or relayed. For display only: it is never part of who someone is, and it may change while the connection is open |
+| `ap` | the app protocol, as in §7 |
+| Close | a code and a reason (≤ 128 B of UTF-8). WebRTC carries neither, so the other side sees code 0 and no reason |
+
+- A connection proves who the other side is, and nothing more. It is not friendship and gives no permission.
+- When a connection is lost, the sender can't tell whether its last messages arrived. An app that sends them again on a new connection may deliver them twice, so it gives its messages IDs and drops repeats.
+
+**Long messages on WebRTC:** a peer that can join split messages puts `fr: 1` in its `offer` or `answer`. When both sides did, every message on `app` is sent as one or more binary DataChannel messages `flags 1 ‖ part`: bit 0 = last part, bit 1 = the message is binary. Parts of one message follow each other directly. Without `fr` on both sides, `app` carries raw messages as in §7, so older peers see no change. `cx` never changes.
+
+**Closing without losing messages:** the side that closes ends its `app` stream after what it had queued, and waits up to 2 s for the other side to end its own. A side that reads the end of `app` ends its own `app` stream too. Then the first side closes the connection with its code and reason. (This is about QUIC. On WebRTC, the closer waits until its queue is empty and then closes the `app` channel.)
+
+### Connections over QUIC
+
+For native peers. Browsers can't open them and stay on WebRTC. A QUIC endpoint is an [iroh](https://www.iroh.computer) endpoint: it has an Ed25519 key of its own, whose public half is its **endpoint ID**, and both sides prove their endpoint ID in the TLS 1.3 handshake. Finding an endpoint by its ID, getting through NATs and falling back to a relay are iroh's work. An iroh relay sees only encrypted QUIC packets.
+
+**Advertising:** the Beacon field `q` = b64(endpoint ID 32 ‖ sig 64), 128 characters.
+```
+sig = Ed25519 by the endpoint key("cx-quic" ‖ ed_pub)
+```
+Readers ignore a `q` that is malformed or whose `sig` doesn't match the Beacon's own key. So nobody can advertise an endpoint they don't hold, and a `q` copied into another peer's Beacon is worthless. A peer publishes `q` only while it accepts QUIC connections.
+
+**Streams:** ALPN `cx/1`. The dialer opens two bidirectional streams. The first byte it sends on each names the channel, with the ids of §7: 1 = `cx`, opened first, and 0 = `app`, opened after the hello. Any other stream or byte closes the connection with code 3. Datagrams are not used.
+
+**Frames:** after that first byte, both directions of both streams carry only frames:
+```
+frame = len u32 ‖ kind 1 ‖ data        big-endian; len = length of data, 1 to 2^20; kind 0 = text, 1 = binary
+```
+Another `len` or `kind` closes the connection with code 3, before any of the data is read. On `cx`, frames after the hello are the text frames of §3 (`"K" ‖ b64(bencode)`).
+
+**Hello:** the first frames on `cx`, all binary, ≤ 1024 B each. D is the dialer, A the acceptor.
+```
+D → A   m1 = bencode { k: ed_pub of D, n: 32 random bytes, p: "app", to: ed_pub of A, ap? }
+A → D   m2 = bencode { n: 32 random bytes, sig: Ed25519 by A("cx-quic-a" ‖ T) }
+D → A   m3 = bencode { sig: Ed25519 by D("cx-quic-d" ‖ T) }
+T       bencode { a: endpoint ID of A, d: endpoint ID of D, m: m1, n: n of m2 }
+```
+- Each side takes both endpoint IDs from its own QUIC connection, never from a message. A signature therefore counts for this pair of endpoints, these two addresses and these random bytes only. A hello that is recorded and replayed, or passed on by someone in the middle, fails.
+- A signs only when `to` is its own address. Otherwise it closes with code 1, without saying who it is.
+- D may send m3 and open `app` right after checking m2. A hands nothing to the app before m3 is checked.
+- A hello that isn't finished within 10 s, or has a wrong signature, closes with code 3.
+- `p` is `"app"`. Relay and topic links (§7) stay on WebRTC, and other values are refused with code 1.
+
+**Close codes:** 0 done · 1 refused (not you, not accepting, or unknown `ap`) · 2 duplicate · 3 protocol error · 4 over a limit, try later. An unknown code counts as 0.
+
+**One connection per pair and `ap`:** a peer that has one uses it and doesn't dial. If both dial at once, the lower address's attempt wins:
+- A peer gets m1 from an address that it is itself dialling, or whose connection it dialled less than 10 s ago. If its own address is lower (comparing `ed_pub` byte by byte), it closes the incoming connection with code 2 and keeps its own. If not, it answers.
+- When a hello is complete and another connection for the same pair and `ap` is open: if each side dialled one of them, less than 10 s apart, the one that the lower address dialled stays. Otherwise the newer one stays, since the other side dials only when it has none. The one that goes is closed with code 2.
+- A dialer closed with code 2 waits for the other side's connection, for as long as its own attempt would have lasted.
+
+**Which transport first:** QUIC when both sides have it, for 10 s. Then WebRTC, direct and then through a third peer, as in §7. A dial that is refused with code 1 isn't tried again on another transport.
+
+**Changing keys:** a new endpoint key needs only a new Beacon with a new `q`. When a dial to a cached endpoint fails, the reader reads the Beacon again, once. A stolen endpoint key alone is useless, because the hello also needs the CORVAX key. A new CORVAX key is a new peer.
+
+**Example** (all values hex unless noted). D has seed `01`×32 and the endpoint secret `03`×32. A has seed `02`×32 and the endpoint secret `04`×32. D's random bytes are `05`×32, and A's are `06`×32. An endpoint secret is a plain Ed25519 private key seed, not put through HKDF.
+```
+ed_pub D      f941d2343ef6347ae213d9dd670b13fdb18d7ae308ba9dad13b2237d2e00aa15
+ed_pub A      92acf084d5f451e6da62327f2724a28826189d2d08818eee200ca6b3a4f8f8f9
+endpoint D    ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1
+endpoint A    ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c
+q of A (b64)  ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnzn3t0_Tgr1q6hhMs6m7fhaqfDiWFQwGUg9SejEP7GrKXQdrlfZ1qNx
+              VlDQEeh8Dy98q5jF6IAlRTWNnY-jFrYG
+m1            64313a6b33323af941d2343ef6347ae213d9dd670b13fdb18d7ae308ba9dad13b2237d2e00aa15313a6e33323a050505
+              0505050505050505050505050505050505050505050505050505050505313a70333a617070323a746f33323a92acf084
+              d5f451e6da62327f2724a28826189d2d08818eee200ca6b3a4f8f8f965
+m2            64313a6e33323a0606060606060606060606060606060606060606060606060606060606060606333a73696736343a03
+              c5ee517c9b4efe6f6e8f0910b0889b73755aa0a175d5fc621b33dd4cb5cf9cfa944c7edf1c6fc94f4c6d73b6426ee0ae
+              5c3361b53b9441bb3346687a116f0265
+m3            64333a73696736343a95e3c556f179adccbc7cde6befb524541cb12843e105a376963557aae3567438b0dcfed9d94bff
+              ab51ac6b003bebb4e10b15f0935e570160c714f75af323550b65
+frame "hi"    00000002006869
+m1 sent on cx 010000007d016431 … (the channel byte 01, the frame header, then m1)
+```
+
+### Rooms: messages to a topic between native peers
+
+Everyone who joined the same topic name gets what any of them sends. iroh-gossip carries the messages over QUIC, so **only native peers with this transport take part**. The broadcasts of §7 are a different path, over WebRTC topic links, and nothing passes from one to the other.
+
+- **Protocol:** iroh-gossip under the ALPN `cx-gossip/1`, with the topic id of §6 as its topic and a limit of 17 408 bytes per encoded message.
+- **Members** are found through the presence records of §6: a member that takes connections publishes one, renews it every 5 min and withdraws it when it leaves. Readers go from the record's key to its Beacon, and from its `q` to the endpoint.
+
+```
+message = bencode { b: body 1–16384 B, f: ed_pub of the sender, i: 16 random bytes, s: sig, ts: ms }
+sig     = Ed25519 by f("cx-gm" ‖ bencode{ b, f, i, t: topic id, ts })
+```
+- **Drop when:** it is malformed, the body is empty or too long, `ts` is more than 5 min from the reader's clock, (`f`, `i`) was seen in the last 10 min, the signature is wrong, or `f` sent more than 30 in the last minute. Only messages with a good signature count towards that.
+- Every reader checks for itself. iroh-gossip passes messages on before they are checked, so these limits protect the app, not the bandwidth of the members.
+- Messages are signed, not secret: joining takes only the name. No history, acknowledgements or ordering.
+
+**Example:** topic `lobby`, the sender has seed `01`×32, `i` is `07`×16, `ts` is 1800000000000, and the body is `hi`.
+```
+topic id      9b084730117dfaf593a03d7a8d117189350e893d6e3a5c984b688ea7af443fb2
+message       64313a62323a6869313a6633323af941d2343ef6347ae213d9dd670b13fdb18d7ae308ba9dad13b2237d2e00aa15313a
+              6931363a07070707070707070707070707070707313a7336343a3f73aa75594324953260aaebfd70e8dd649b2ffd1c8d
+              cb00cb3acde892c2af68a7372f3f5606ca51c234e9cb5e57a694ee7be61117677513dbe13c6ee4349e09323a74736931
+              3830303030303030303030306565
+```

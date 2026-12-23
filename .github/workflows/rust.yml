@@ -1,13 +1,17 @@
 # The Rust crate (rust/): conformance with the JS core (test/vectors.json) on the host, then the ESP32-S3 firmware build.
-# Only when rust/ or the vectors change; Rust, the Xtensa toolchain and ESP-IDF are cached. Firmware is attached as an artifact.
+# Pull requests run the host tests, and check that the crates can be published. Only when rust/ or the vectors change; Rust, the Xtensa toolchain and ESP-IDF are cached. Firmware is attached as an artifact.
 name: rust
 on:
+  pull_request:
+    paths: ['rust/**', 'SPEC.md', 'test/vectors.json', '.github/workflows/rust.yml']
   push:
     branches: [main]
-    paths: ['rust/**', 'test/vectors.json', '.github/workflows/rust.yml']
+    paths: ['rust/**', 'SPEC.md', 'test/vectors.json', '.github/workflows/rust.yml']
   workflow_dispatch:
 
-concurrency: { group: rust, cancel-in-progress: true }
+permissions: { contents: read }
+
+concurrency: { group: "rust-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   host:
@@ -21,8 +25,21 @@ jobs:
       - run: cargo test --release
         working-directory: rust
 
+  # The owner publishes by hand (rust/CHANGELOG.md); this only checks that it would work. It uploads nothing.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-on-failure: true }
+      - run: cargo publish --dry-run -p corvax -p corvax-iroh
+        working-directory: rust
+
   esp32s3:
     needs: host
+    if: github.event_name != 'pull_request'    # uses the Wi-Fi secrets, and doesn't build yet
     runs-on: ubuntu-latest
     continue-on-error: true            # blocked: str0m's DTLS certificate comes from rcgen → aws-lc (no Xtensa support); see rust/README.md
     timeout-minutes: 40
