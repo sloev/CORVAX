@@ -31,11 +31,35 @@ while let Some(c) = quic.accept(Duration::from_secs(60))? { println!("{} connect
   without a message (`Config::idle`).
 - **Limits:** messages up to 1 MiB, 64 connections (`max_connections`), 4 MiB waiting in each direction
   (`max_waiting`): then the sender waits.
-- **Async code:** use `Quic::start`, and `connect_async`, `accept_async`, `send_async` and `recv_async`. The calls
+- **Async code:** use `Quic::start` and the calls that end in `_async`. The calls
   above block, and may not run on an async runtime's own threads.
-- **An iroh endpoint of your own:** `Quic::on` uses it. Add `Quic::alpn()` to its protocols and hand those connections
+- **An iroh endpoint of your own:** `Quic::on` uses it. Add `Quic::alpns()` to its protocols and hand those connections
   to `Quic::handle`.
 - **Network:** by default iroh's public relays and address lookup, which see who connects to whom, but not what is
   said. `Network::Loopback` uses neither, for tests on one machine.
+
+## Messages to everyone in a topic
+
+```rust,no_run
+# use std::time::Duration;
+# fn f(quic: corvax_iroh::Quic) -> std::io::Result<()> {
+let room = quic.join("my-app/lobby")?;
+room.joined(Duration::from_secs(30));                     // connected to at least one other member
+room.send(b"hello, everyone")?;
+while let Ok(m) = room.recv(Duration::from_secs(60)) { println!("{}: {:?}", m.from, m.body) }
+room.leave();
+# Ok(()) }
+```
+
+- **Size:** a message has 1 byte to 16 KiB (`MAX_ROOM_MESSAGE`).
+- **Checked before you see it:** each message is signed by the CORVAX address in `from`. Forged, repeated and too large
+  ones are dropped, and those more than 5 minutes old. So are those over 30 a minute from one sender; `send` refuses to
+  go faster than that. `dropped()` counts them.
+- **Native peers only.** These messages don't reach browsers. The broadcasts of the JS core (SPEC §7) are a different
+  path, and nothing passes between the two.
+- **Public:** anyone who knows the topic's name can join and read. There is no history, and no guarantee that everyone
+  gets everything.
+- **Bandwidth:** members pass messages on before they check them, so a member that floods the room still costs traffic.
+- To be found, a peer must take connections (`listen`) and have published its Beacon since.
 
 Native only: browsers and ESP32 keep using WebRTC. Needs Rust 1.91. MIT licensed.

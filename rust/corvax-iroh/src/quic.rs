@@ -1,22 +1,26 @@
 //! Opening connections: by CORVAX address, one per peer and app protocol, each with the signed hello of SPEC §16.
 use crate::hello::{advertise, endpoint_of, read_frame, write_frame, Dialer, Endpoints, First, APP, BINARY, CX, MAX_HELLO};
-use crate::link::{close, why, Limits, Link, Streams};
+use crate::link::{close, why, Limits, Link, Own, Streams};
+use crate::room::{Room, MAX_WIRE};
 use corvax::conn::{code, Closed, Connection, Transport};
 use corvax::text::{key32, z32};
 use corvax::Peer;
 use iroh::address_lookup::memory::MemoryLookup;
 use iroh::endpoint::{presets, ConnectionError, RecvStream, SendStream, VarInt};
+use iroh_gossip::Gossip;
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayMode, SecretKey};
 use std::collections::HashMap;
 use std::io::{Error, ErrorKind, Result};
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
-use tokio::runtime::{Handle, Runtime};
+use tokio::runtime::Handle;
 use tokio::sync::{mpsc, Mutex as AsyncMutex, Notify, Semaphore};
 use tokio::time::timeout;
 
-pub(crate) const ALPN: &[u8] = b"cx/1";
+const ALPN: &[u8] = b"cx/1";
+/// iroh-gossip's protocol, for the rooms of CORVAX peers only (SPEC §16).
+const ROOMS: &[u8] = b"cx-gossip/1";
 const HELLO: Duration = Duration::from_secs(10);
 /// Two connections this close together may come from both sides dialling at once.
 const AT_ONCE: Duration = Duration::from_secs(10);
@@ -82,7 +86,9 @@ pub(crate) struct Inner {
     incoming: (mpsc::Sender<Arc<Link>>, AsyncMutex<mpsc::Receiver<Arc<Link>>>),
     hellos: Semaphore,
     pub rt: Handle,
-    own: Mutex<Option<Runtime>>,
+    own: OnceLock<Arc<Own>>,
+    pub gossip: Gossip,
+    ours: bool,             // we made the endpoint, so we close it
 }
 
 /// What became of a dial.
@@ -105,7 +111,7 @@ impl Quic {
     pub fn bind(peer: &Peer, key: [u8; 32], config: Config) -> Result<Quic> {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("corvax-quic").enable_all().build()?;
         let q = rt.block_on(Self::start(peer, key, config))?;
-        *q.0.own.lock().unwrap() = Some(rt);
+        let _ = q.0.own.set(Arc::new(Own(Some(rt))));
         Ok(q)
     }
     /// The same on the async runtime this is called from. Use the `…_async` calls then.
@@ -114,8 +120,8 @@ impl Quic {
             Network::Internet => Endpoint::builder(presets::N0),
             Network::Loopback => Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr("127.0.0.1:0").map_err(Error::other)?,
         };
-        let ep = b.secret_key(SecretKey::from_bytes(&key)).alpns(vec![ALPN.to_vec()]).bind().await.map_err(Error::other)?;
-        let q = Self::on(peer, ep, config);
+        let ep = b.secret_key(SecretKey::from_bytes(&key)).alpns(Self::alpns().map(<[u8]>::to_vec).to_vec()).bind().await.map_err(Error::other)?;
+        let q = Self::with(peer, ep, config, true);
         let me = Arc::downgrade(&q.0);
         let ep = q.0.ep.clone();
         let handshakes = Arc::new(Semaphore::new(MAX_HELLOS));
@@ -133,16 +139,18 @@ impl Quic {
         Ok(q)
     }
     /// On an iroh endpoint that the app runs itself, for example because it speaks other protocols too. The app adds
-    /// `Quic::alpn` to the endpoint and hands connections with that ALPN to `handle`.
-    pub fn on(peer: &Peer, ep: Endpoint, config: Config) -> Quic {
+    /// `Quic::alpns` to the endpoint and hands connections with one of those to `handle`. Call it on an async runtime.
+    pub fn on(peer: &Peer, ep: Endpoint, config: Config) -> Quic { Self::with(peer, ep, config, false) }
+    fn with(peer: &Peer, ep: Endpoint, config: Config, ours: bool) -> Quic {
         let routes = MemoryLookup::new();
         if let Ok(l) = ep.address_lookup() { l.add(routes.clone()) }
         if config.listen.is_some() { peer.set_transport_field("q", Some(advertise(ep.secret_key(), &peer.0.id.ed_pub))) }
+        let gossip = Gossip::builder().alpn(ROOMS).max_message_size(MAX_WIRE).spawn(ep.clone());
         let (tx, rx) = mpsc::channel(config.max_connections.max(1));
         Quic(Arc::new(Inner { peer: peer.clone(), ep, routes, config, slots: Mutex::default(), change: Notify::new(), incoming: (tx, AsyncMutex::new(rx)),
-            hellos: Semaphore::new(MAX_HELLOS), rt: Handle::current(), own: Mutex::new(None) }))
+            hellos: Semaphore::new(MAX_HELLOS), rt: Handle::current(), own: OnceLock::new(), gossip, ours }))
     }
-    pub fn alpn() -> &'static [u8] { ALPN }
+    pub fn alpns() -> [&'static [u8]; 2] { [ALPN, ROOMS] }
 
     /// Where this endpoint listens on this machine.
     pub fn local_addresses(&self) -> Vec<SocketAddr> { self.0.ep.bound_sockets() }
@@ -158,8 +166,14 @@ impl Quic {
         let open: Vec<_> = self.0.slots.lock().unwrap().values().filter_map(|s| s.link.upgrade()).collect();
         for l in &open { l.close(code::DONE, "") }
         let _ = timeout(Duration::from_secs(3), async { for l in &open { l.closed_async().await; } }).await;
-        self.0.ep.close().await;
+        let _ = self.0.gossip.shutdown().await;
+        if self.0.ours { self.0.ep.close().await }
     }
+
+    /// Join a room: every peer that joined the topic `name` gets what any of them sends. See `Room`.
+    pub async fn join_async(&self, name: &str) -> Result<Room> { Room::join(self.clone(), name).await }
+    /// The same, blocking.
+    pub fn join(&self, name: &str) -> Result<Room> { self.0.rt.block_on(self.join_async(name)) }
 
     /// Connect to a peer by its CORVAX address. An open connection to it, for the same app protocol, is used again.
     pub async fn connect_async(&self, address: &str, ap: Option<&str>, within: Duration) -> Result<Arc<Link>> {
@@ -204,6 +218,7 @@ impl Quic {
             changed.await;
         }
     }
+    pub(crate) fn listens(&self) -> bool { self.0.config.listen.is_some() }
     fn open(&self) -> usize {
         let mut slots = self.0.slots.lock().unwrap();
         slots.retain(|_, s| s.dialling > 0 || s.link.strong_count() > 0);
@@ -232,7 +247,7 @@ impl Quic {
     }
     fn link(&self, key: &Key, ours: bool, conn: iroh::endpoint::Connection, s: Streams) -> Arc<Link> {
         let limits = Limits { waiting: self.0.config.max_waiting.max(corvax::conn::MAX_MESSAGE), idle: self.0.config.idle };
-        Link::start(self.0.peer.clone(), key.0.clone(), key.1.clone(), ours, conn, s, limits, self.0.rt.clone())
+        Link::start(self.0.peer.clone(), key.0.clone(), key.1.clone(), ours, conn, s, limits, self.0.rt.clone(), self.0.own.get().cloned())
     }
 
     async fn dial(&self, key: &Key) -> std::result::Result<Arc<Link>, Failed> {
@@ -249,7 +264,7 @@ impl Quic {
             r => r,
         }
     }
-    async fn endpoint(&self, address: &str, again: bool) -> Result<EndpointId> {
+    pub(crate) async fn endpoint(&self, address: &str, again: bool) -> Result<EndpointId> {
         let (p, a) = (self.0.peer.clone(), address.to_string());
         let b = tokio::task::spawn_blocking(move || if again { p.resolve_again(&a) } else { p.resolve(&a) }).await.map_err(Error::other)?;
         let b = b.ok_or_else(|| Error::new(ErrorKind::NotFound, format!("no record for {address}")))?;
@@ -281,8 +296,9 @@ impl Quic {
         }
     }
 
-    /// An incoming connection with our ALPN. Only needed with `Quic::on`.
+    /// An incoming connection with one of our ALPNs. Only needed with `Quic::on`.
     pub async fn handle(&self, conn: iroh::endpoint::Connection) {
+        if conn.alpn() == ROOMS { let _ = self.0.gossip.handle_connection(conn).await; return }
         conn.set_max_concurrent_uni_streams(VarInt::from_u32(0));
         conn.set_max_concurrent_bi_streams(VarInt::from_u32(2));
         let r = match self.0.hellos.try_acquire() {
@@ -345,6 +361,7 @@ impl Transport for Quic {
 impl Drop for Inner {
     fn drop(&mut self) {
         self.peer.set_transport_field("q", None);
-        if let Some(rt) = self.own.lock().unwrap().take() { rt.shutdown_background() }
+        for l in self.slots.lock().unwrap().values().filter_map(|s| s.link.upgrade()) { l.close(code::DONE, "") }
+        if self.ours { let ep = self.ep.clone(); self.rt.spawn(async move { tokio::time::sleep(Duration::from_secs(3)).await; ep.close().await }); }
     }
 }
