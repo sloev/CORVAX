@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.util.Date
 import kotlin.math.max
 
-/** The last hour of one website: received and sent as two lines on one scale, with gaps where it wasn't connected. */
+/** The last hour of one website: sent as a line that goes up and received as one that goes down, on one scale, with gaps where it wasn't connected. */
 @SuppressLint("ViewConstructor")
 class Chart(context: Context, private val grant: String, private val tell: (Chart) -> Unit) : View(context) {
     private class Point(val slot: Long, val received: Long, val sent: Long)
@@ -43,22 +43,22 @@ class Chart(context: Context, private val grant: String, private val tell: (Char
     val sent get() = size(at?.sent ?: points.sumOf { it.sent })
     val time get() = touched?.let { DateFormat.getTimeFormat(context).format(Date(it * seconds * 1000)) } ?: "Last hour"
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (44 * d).toInt())
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (56 * d).toInt())
     private fun x(slot: Long) = 5 * d + (width - 10 * d) * (slot - now + slots - 1) / (slots - 1)
     override fun onDraw(c: Canvas) {
         val top = 5 * d; val bottom = height - 5 * d
         val most = max(1, points.maxOfOrNull { max(it.received, it.sent) } ?: 0)
-        c.drawLine(0f, bottom, width.toFloat(), bottom, hair)
-        // sent is wider and below, so that both show where they are equal
-        for ((color, of, wide) in listOf(Triple(R.color.sent, Point::sent, 5f), Triple(R.color.received, Point::received, 2f))) {
-            line.color = context.getColor(color); line.strokeWidth = wide * d
+        val middle = (top + bottom) / 2
+        c.drawLine(0f, middle, width.toFloat(), middle, hair)
+        for ((color, of, way) in listOf(Triple(R.color.sent, Point::sent, -1), Triple(R.color.received, Point::received, 1))) {
+            line.color = context.getColor(color)
             dot.color = line.color
             val path = Path(); var last = -9L
             for ((i, p) in points.withIndex()) {
-                val y = bottom - (bottom - top) * of(p) / most
+                val y = middle + way * (bottom - top) / 2 * of(p) / most
                 if (p.slot == last + 1) path.lineTo(x(p.slot), y) else path.moveTo(x(p.slot), y)
                 // alone between two gaps: a line of one point is too small to see
-                if (p.slot != last + 1 && points.getOrNull(i + 1)?.slot != p.slot + 1) c.drawCircle(x(p.slot), y, (2 + wide / 2) * d, dot)
+                if (p.slot != last + 1 && points.getOrNull(i + 1)?.slot != p.slot + 1) c.drawCircle(x(p.slot), y, 2 * d, dot)
                 last = p.slot
             }
             c.drawPath(path, line)

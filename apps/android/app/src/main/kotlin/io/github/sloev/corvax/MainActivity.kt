@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         fromPage = saved == null && intent.action == Intent.ACTION_VIEW
+        settings.updated()
         UpdateJob.plan(this)
         body = column()
         val page = column().apply { setPadding(dp(20), dp(20), dp(20), dp(32)); addView(header()); addView(body) }
@@ -206,14 +207,14 @@ class MainActivity : Activity() {
                 setOnClickListener { remove(o, name) }
             }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = -dp(12) })
         })
-        val (time, received, sent) = listOf(text("", 12f, R.color.soft), text("", 12f), text("", 12f))
+        val (time, received, sent) = listOf(text("", 12f, R.color.soft), text("", 12f), text("", 12f)).onEach { it.maxLines = 1 }
         add(column().apply {
             val all = this
             setPadding(dp(22), 0, 0, dp(4))
             add(Chart(context, o.getString("id")) { c -> all.visibility = if (c.empty) View.GONE else View.VISIBLE; time.text = c.time; received.text = c.received; sent.text = c.sent }.also { charts.add(it) })
             add(row().apply {
                 addView(time, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                for ((t, what, c) in listOf(Triple(received, "Received ", R.color.received), Triple(sent, "Sent ", R.color.sent))) { addView(View(context).apply { setBackgroundColor(getColor(c)) }, LinearLayout.LayoutParams(dp(12), dp(3)).apply { marginStart = dp(10); marginEnd = dp(5); gravity = Gravity.CENTER_VERTICAL }); addView(text(what, 12f, R.color.soft)); addView(t) }
+                for ((t, what, c) in listOf(Triple(sent, "↑ ", R.color.sent), Triple(received, "↓ ", R.color.received))) { addView(View(context).apply { setBackgroundColor(getColor(c)) }, LinearLayout.LayoutParams(dp(12), dp(3)).apply { marginStart = dp(10); marginEnd = dp(5); gravity = Gravity.CENTER_VERTICAL }); addView(text(what, 12f, R.color.soft)); addView(t) }
             }, 2)
         })
     }
