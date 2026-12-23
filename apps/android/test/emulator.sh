@@ -29,6 +29,8 @@ sees() {
 # tap the middle of a text on a screen that was read
 at() { local b; b=$(grep -oE "text=\"$2\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" <<< "$1" | head -1 | grep -oE '\[[0-9,]+\]\[[0-9,]+\]$' | tr -c '0-9\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 tap() { sees "$1"; at "$(screen)" "$1"; }
+# tap a button without a text, by what TalkBack says
+press() { local x; x=$(screen | sed 's/content-desc="/\n&/g' | grep "^content-desc=\"$1" | head -1); [ -n "$x" ] || { echo "no button: $1"; exit 1; }; at "$(sed 's/^content-desc="[^"]*"/text="THIS"/' <<< "$x")" THIS; }
 version() { adb shell dumpsys package $APP | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2; }
 start() { adb shell am start -W -n $APP/.MainActivity > /dev/null; }
 
@@ -61,14 +63,14 @@ adb shell am start -W -a android.intent.action.VIEW -d corvax://open > /dev/null
 sees "page.example wants to connect"; shot question; tap Allow
 wait $ASK || { cat "$OUT/ask.log"; exit 1; }; cat "$OUT/ask.log"
 echo "== the next time without a question"; page reach "$TO" "$KEY/token"
-start; sees page.example; shot allowed
+start; sees "page.example/"; shot allowed
 echo "== dark"; adb shell cmd uimode night yes; sleep 2; start; sees Ready; shot dark; adb shell cmd uimode night no
 echo "== the status on the home screen, and the chart, while a page talks"
 tap "Put the status on the home screen"; tap "Add to home screen"; sleep 2
 adb shell dumpsys appwidget > "$OUT/widgets.txt"; sed -n '/^ *Widgets:/,/^ *Hosts:/p' "$OUT/widgets.txt" | grep -q "$APP.StatusWidget" || { echo "no widget"; exit 1; }
 page stay "$TO" "$KEY/token" > "$OUT/stay.log" 2>&1 & STAY=$!; sleep 8
 adb shell input keyevent KEYCODE_HOME; sleep 2; shot widget1; adb shell input swipe 200 900 900 900 200; sleep 2; shot widget2; adb shell input swipe 900 900 200 900 200; sleep 1; adb shell input swipe 900 900 200 900 200; sleep 2; shot widget3
-start; sees "Connected directly"; sees Received; sees Open; shot chart
+start; sees "Connected directly"; sees Received; sees "Open "; shot chart
 wait $STAY || { cat "$OUT/stay.log"; exit 1; }
 echo "== the network goes away and comes back"
 adb shell svc wifi disable; adb shell svc data disable; sleep 8
@@ -97,7 +99,8 @@ for _ in $(seq 40); do [ "$(version)" = 1000 ] && break; sleep 1; done
 echo "== and it runs again by itself, with its key and what was allowed"; page reach "$TO" "$KEY/token"
 start; sees "Updated to 9.9.9"; shot updated
 echo "== remove a website"
-tap Remove; sleep 1; tap Remove || true; sleep 2
+sees page.example; press Remove; sees "Remove page.example/app?"; shot remove; tap Keep; sleep 1; page reach "$TO" "$KEY/token"
+sees page.example; press Remove; tap Remove; sleep 2
 if page reach "$TO" "$KEY/token"; then echo "still allowed"; exit 1; fi
 echo "== another app has the port"
 adb shell am force-stop $APP; adb shell "nohup toybox nc -s 127.0.0.1 -p 4799 -L cat > /dev/null 2>&1 &"; sleep 1; start; sees "Another app is in the way"; shot port
