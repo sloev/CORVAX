@@ -258,7 +258,7 @@ class MainActivity : Activity() {
                     Updater.install(app, Updater.fetch(app, n))
                     "Installing ${n.name}"
                 }
-            } catch (e: Exception) { "That didn't work: ${e.message}" }
+            } catch (e: Exception) { "That didn't work: ${Updater.why(e)}" }
             looking = false
         }
     }

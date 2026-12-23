@@ -26,6 +26,7 @@ class Chart(context: Context, private val grant: String, private val tell: (Char
     private val d = resources.displayMetrics.density
     private val s = d * resources.configuration.fontScale
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hair = Paint().apply { color = context.getColor(R.color.line); strokeWidth = d }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.soft); textSize = 12 * s }
 
@@ -42,21 +43,25 @@ class Chart(context: Context, private val grant: String, private val tell: (Char
     val sent get() = size(at?.sent ?: points.sumOf { it.sent })
     val time get() = touched?.let { DateFormat.getTimeFormat(context).format(Date(it * seconds * 1000)) } ?: "Last hour"
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (72 * d + 16 * s).toInt())
-    private fun x(slot: Long) = 2 * d + (width - 4 * d) * (slot - now + slots - 1) / (slots - 1)
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (72 * d + 20 * s).toInt())
+    private fun x(slot: Long) = 5 * d + (width - 10 * d) * (slot - now + slots - 1) / (slots - 1)
     override fun onDraw(c: Canvas) {
-        val top = 16 * s; val bottom = height - 16 * s
+        val top = 16 * s; val bottom = height - 20 * s
         val most = max(1, points.maxOfOrNull { max(it.received, it.sent) } ?: 0)
         c.drawLine(0f, bottom, width.toFloat(), bottom, hair); c.drawLine(0f, top, width.toFloat(), top, hair)
         c.drawText("${size(most / seconds)}/s", 0f, top - 4 * s, ink)
-        c.drawText("1 hour ago", 0f, height - 2 * s, ink)
-        c.drawText("now", width - ink.measureText("now"), height - 2 * s, ink)
-        for ((color, of) in listOf(R.color.sent to Point::sent, R.color.received to Point::received)) {
-            line.color = context.getColor(color)
+        c.drawText("1 hour ago", 0f, height - 4 * s, ink)
+        c.drawText("now", width - ink.measureText("now"), height - 4 * s, ink)
+        // sent is wider and below, so that both show where they are equal
+        for ((color, of, wide) in listOf(Triple(R.color.sent, Point::sent, 5f), Triple(R.color.received, Point::received, 2f))) {
+            line.color = context.getColor(color); line.strokeWidth = wide * d
+            dot.color = line.color
             val path = Path(); var last = -9L
-            for (p in points) {
+            for ((i, p) in points.withIndex()) {
                 val y = bottom - (bottom - top) * of(p) / most
-                if (p.slot == last + 1) path.lineTo(x(p.slot), y) else { path.moveTo(x(p.slot), y); path.lineTo(x(p.slot) + .1f, y) }
+                if (p.slot == last + 1) path.lineTo(x(p.slot), y) else path.moveTo(x(p.slot), y)
+                // alone between two gaps: a line of one point is too small to see
+                if (p.slot != last + 1 && points.getOrNull(i + 1)?.slot != p.slot + 1) c.drawCircle(x(p.slot), y, (2 + wide / 2) * d, dot)
                 last = p.slot
             }
             c.drawPath(path, line)
@@ -66,7 +71,7 @@ class Chart(context: Context, private val grant: String, private val tell: (Char
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         touched = if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) null
-            else (now - slots + 1 + ((e.x - 2 * d) / (width - 4 * d) * (slots - 1)).toLong()).coerceIn(now - slots + 1, now)
+            else (now - slots + 1 + ((e.x - 5 * d) / (width - 10 * d) * (slots - 1)).toLong()).coerceIn(now - slots + 1, now)
         invalidate(); tell(this)
         return true
     }
