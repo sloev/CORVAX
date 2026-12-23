@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "io.github.sloev.corvax"
         minSdk = 26; targetSdk = 36
-        versionCode = setting("corvaxCode", "6").toInt(); versionName = setting("corvaxName", "0.4.1")
+        versionCode = setting("corvaxCode", "5").toInt(); versionName = setting("corvaxName", "0.4.0")
         // tests use another place for updates, on the computer that runs the emulator
         val updates = setting("corvaxUpdates", releases)
         buildConfigField("String", "UPDATES", "\"$updates\"")
