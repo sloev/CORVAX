@@ -29,12 +29,14 @@ import android.os.SystemClock
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -109,8 +111,8 @@ class MainActivity : Activity() {
 
     // ---- what is on the screen ----
     private fun tick() {
-        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, StatusWidget.missing(this), System.currentTimeMillis() / 60000).joinToString("|")
-        if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 2000) traffic()
+        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, StatusWidget.missing(this), Icons.seen, System.currentTimeMillis() / 60000).joinToString("|")
+        if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 900) traffic()
         main.postDelayed(::tick, 500)
     }
     private fun draw() {
@@ -177,63 +179,85 @@ class MainActivity : Activity() {
         charts.clear()
         val g = s.getJSONArray("grants")
         if (g.length() == 0) add(text("None yet. When a website wants to use CORVAX, the question shows up here.", 15f, R.color.soft), 4)
-        val all = (0 until g.length()).map { g.getJSONObject(it) }
-        for ((i, o) in all.withIndex()) { if (i > 0) add(line(), 8); add(website(o, all.count { name(it) == name(o) } > 1), if (i > 0) 4 else 6) }
+        for (i in 0 until g.length()) { if (i > 0) add(line(), 6); add(website(g.getJSONObject(i)), 10) }
         traffic()
     }
     /** Where it said that it lives, or else its front page. */
     private fun page(o: JSONObject) = if (o.isNull("page")) o.getString("origin") + "/" else o.getString("page")
     /** With the path: one website may have several apps. */
     private fun name(o: JSONObject) = site(page(o).substringBefore('#').substringBefore('?').take(o.getString("origin").length + 60).trimEnd('/'))
-    /** One row: tap it to open the website, or the button at the end to remove it. Below it, its traffic, if there was any. */
-    private fun website(o: JSONObject, twice: Boolean) = column().apply {
-        val name = name(o)
-        val (color, now) = when {
-            !o.getBoolean("open") -> R.color.soft to "Not open"
-            o.isNull("path") -> R.color.bad to "Connecting…"
-            else -> R.color.good to if (o.getString("path") == "relayed") "Connected (relay)" else "Connected"
+    /** Which websites show their details. */
+    private val expanded = mutableSetOf<String>()
+    private fun icon(what: Int, says: String, act: (ImageButton) -> Unit) = ImageButton(this).apply {
+        setImageResource(what); imageTintList = ColorStateList.valueOf(getColor(R.color.soft)); contentDescription = says; layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        background = RippleDrawable(ColorStateList.valueOf(getColor(R.color.line)), null, GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) })
+        setOnClickListener { act(this) }
+    }
+    /** The website's own icon, or a globe, with the status in its corner. */
+    private fun favicon(id: String, page: String, health: Health) = FrameLayout(this).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        addView(ImageView(context).apply {
+            val b = Icons.of(applicationContext, id, page)
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(getColor(R.color.line)) }
+            if (b != null) { setImageBitmap(b); setPadding(dp(4), dp(4), dp(4), dp(4)) } else { setImageResource(R.drawable.globe); imageTintList = ColorStateList.valueOf(getColor(R.color.ink)); setPadding(dp(7), dp(7), dp(7), dp(7)) }
+        }, FrameLayout.LayoutParams(dp(36), dp(36)))
+        addView(ImageView(context).apply { setImageResource(health.icon) }, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.BOTTOM or Gravity.END))
+    }
+    /**
+     * Two lines: the icon and the address, then the traffic and what one can do. Their height never changes, so that a
+     * long list stays calm. Below them, when the user wants it, the details.
+     */
+    private fun website(o: JSONObject) = column().apply {
+        val id = o.getString("id"); val name = name(o); val page = page(o)
+        val (health, now) = when {
+            !o.getBoolean("open") -> Health.IDLE to "Not open"
+            o.isNull("path") -> Health.NONE to "Connecting…"
+            else -> Health.ALL to if (o.getString("path") == "relayed") "Connected through a relay" else "Connected directly"
         }
         add(row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(row().apply {
-                gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56); isClickable = true; isFocusable = true
-                background = RippleDrawable(ColorStateList.valueOf(getColor(R.color.line)), null, GradientDrawable().apply { setColor(Color.WHITE) })
-                contentDescription = "$name, $now. Open"
-                addView(dot(color, 10))
-                addView(column().apply {
-                    // a break after a slash rather than inside a word
-                    add(text(name.replace("/", "/\u200B"), 16f, bold = true))
-                    add(row().apply { addView(text("$now  ·  ", 14f, R.color.soft)); addView(text("Open ↗", 14f, R.color.accent, bold = true)) })
-                    if (twice) add(text("Computer ${short(o.getString("address"))}", 14f, R.color.soft))
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                setOnClickListener { visit(page(o)) }
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(ImageButton(context).apply {
-                setImageResource(R.drawable.remove); imageTintList = ColorStateList.valueOf(getColor(R.color.soft)); contentDescription = "Remove $name"
-                background = RippleDrawable(ColorStateList.valueOf(getColor(R.color.line)), null, GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) })
-                setOnClickListener { remove(o, name) }
-            }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = -dp(12) })
+            addView(favicon(id, page, health), LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+            addView(text(name, 17f, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END; contentDescription = "$name. $now" }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         })
-        val (time, received, sent) = listOf(text("", 12f, R.color.soft), text("", 12f), text("", 12f)).onEach { it.maxLines = 1 }
-        add(column().apply {
-            val all = this
-            setPadding(dp(22), 0, 0, dp(4))
-            add(Chart(context, o.getString("id")) { c -> all.visibility = if (c.empty) View.GONE else View.VISIBLE; time.text = c.time; received.text = c.received; sent.text = c.sent }.also { charts.add(it) })
-            add(row().apply {
-                addView(time, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                for ((t, what, c) in listOf(Triple(sent, "↑ ", R.color.sent), Triple(received, "↓ ", R.color.received))) { addView(View(context).apply { setBackgroundColor(getColor(c)) }, LinearLayout.LayoutParams(dp(12), dp(3)).apply { marginStart = dp(10); marginEnd = dp(5); gravity = Gravity.CENTER_VERTICAL }); addView(text(what, 12f, R.color.soft)); addView(t) }
-            }, 2)
-        })
+        fun amount(color: Int) = text("", 13f, R.color.soft).apply { maxLines = 1 } to View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(color)) } }
+        val received = amount(R.color.received); val sent = amount(R.color.sent); val live = Live(this@MainActivity)
+        val details = column().apply { visibility = if (id in expanded) View.VISIBLE else View.GONE; setPadding(0, dp(6), 0, dp(6)) }
+        add(row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(column().apply {
+                add(row().apply { gravity = Gravity.CENTER_VERTICAL; for ((t, dot) in listOf(received, sent)) { addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(5) }); addView(t, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) }) } })
+                add(live, 2)
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+            addView(icon(R.drawable.open, "Open $name") { visit(page) })
+            addView(icon(R.drawable.remove, "Remove $name") { remove(o, name) })
+            fun turn(b: ImageButton) { val open = id in expanded; b.rotation = if (open) 180f else 0f; b.contentDescription = if (open) "Hide the details of $name" else "Show the details of $name"; details.visibility = if (open) View.VISIBLE else View.GONE }
+            addView(icon(R.drawable.expand, "") { b -> if (!expanded.add(id)) expanded.remove(id); turn(b); traffic() }.also { b -> turn(b); (b.layoutParams as LinearLayout.LayoutParams).marginEnd = -dp(10) })
+        }, 2)
+        val drawings = listOf(Triple("Received", R.color.received, Traffic.Point::received), Triple("Sent", R.color.sent, Traffic.Point::sent)).map { (what, color, of) ->
+            val time = text("", 13f, R.color.soft); val size = text("", 15f, bold = true)
+            details.add(row().apply { addView(text("$what  ", 15f, R.color.soft)); addView(size, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(time) }, 8)
+            Chart(this@MainActivity, what, color, of) { t, n -> time.text = t; size.text = n }.also { details.add(it, 2) }
+        }
+        val last = text("", 15f)
+        for ((what, value) in listOf("Status" to text(now, 15f), "Last activity" to last, "Computer" to text(short(o.getString("address")), 15f, mono = true), "Address" to text(page.substringBefore('#').substringBefore('?'), 15f)))
+            details.add(row().apply { addView(text(what, 15f, R.color.soft), LinearLayout.LayoutParams(dp(112), WRAP_CONTENT)); addView(value, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }, 8)
+        add(details)
+        charts.add { t ->
+            val hour = Traffic(t, "hour", id)
+            live.set(Traffic(t, "minute", id))
+            for ((a, what, n) in listOf(Triple(received, "received", hour.sum { it.received }), Triple(sent, "sent", hour.sum { it.sent }))) { a.first.text = size(n); a.first.contentDescription = "${size(n)} $what in the last hour" }
+            if (id in expanded) { drawings.forEach { it.set(hour) }; last.text = ago(maxOf(o.getLong("used"), hour.last)) }
+        }
     }
     private fun visit(page: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { Toast.makeText(this, "No browser can open it", Toast.LENGTH_LONG).show() } }
-    private val charts = mutableListOf<Chart>()
+    private val charts = mutableListOf<(JSONObject) -> Unit>()
     private var drawn = 0L
     private fun traffic() {
         drawn = SystemClock.elapsedRealtime()
-        if (charts.isNotEmpty()) Core.traffic().takeIf { it.isNotEmpty() }?.let(::JSONObject)?.let { t -> charts.forEach { it.set(t) } }
+        if (charts.isNotEmpty()) Core.traffic().takeIf { it.isNotEmpty() }?.let(::JSONObject)?.let { t -> charts.forEach { it(t) } }
     }
     private fun ago(t: Long): CharSequence = if (System.currentTimeMillis() / 1000 - t < 60) "just now" else DateUtils.getRelativeTimeSpanString(t * 1000)
-    private fun remove(o: JSONObject, name: String) { AlertDialog.Builder(this).setTitle("Remove $name?").setMessage("It can't reach the computer ${short(o.getString("address"))} any more, and has to ask you again next time. It was last used ${ago(o.getLong("used"))}.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> Core.remove(o.getString("id")) }.open() }
+    private fun remove(o: JSONObject, name: String) { AlertDialog.Builder(this).setTitle("Remove $name?").setMessage("It can't reach the computer ${short(o.getString("address"))} any more, and has to ask you again next time. It was last used ${ago(o.getLong("used"))}.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> val id = o.getString("id"); Core.remove(id); expanded.remove(id); Icons.forget(applicationContext, id) }.open() }
 
     private fun address(a: String) = card().apply {
         title("This phone")
