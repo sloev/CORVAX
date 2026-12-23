@@ -1,7 +1,7 @@
 //! One page: who it is, whether the user allows it, and then messages both ways until it leaves.
 use crate::grants::{Asked, Who, ANSWER_WITHIN};
 use crate::{Bridge, Open};
-use corvax::conn::{check, Connection, Data, Path, MAX_MESSAGE};
+use corvax::conn::{check, code, Connection, Data, Path, MAX_MESSAGE};
 use corvax::text::key32;
 use corvax_iroh::Link;
 use futures_util::stream::{SplitSink, SplitStream};
@@ -226,13 +226,14 @@ async fn talk(bridge: &Bridge, who: &Who, turn: &Turn, out: &mut Out, rx: &mut I
                 let link = Held(l);
                 bridge.note(&format!("connected in {} ms, {}", t.elapsed().as_millis(), path(&link.0)));
                 let since = Instant::now();
-                if !connected(&link.0, turn, &mut network, out, rx).await { return }
+                let Some(why) = connected(&link.0, turn, &mut network, out, rx).await else { return };
                 turn.path(None);
-                bridge.note("lost the connection");
-                if !out.say(state("connecting", None)).await { return }
+                let refused = why == code::REFUSED;
+                bridge.note(if refused { "the peer refused" } else { "lost the connection" });
+                if !out.say(state(if refused { "refused" } else { "connecting" }, None)).await { return }
                 // straight away, unless it never lasts
-                if since.elapsed() > LONGEST_PAUSE { pause = FIRST_PAUSE; continue }
-                pause
+                if !refused && since.elapsed() > LONGEST_PAUSE { pause = FIRST_PAUSE; continue }
+                if refused { LONGEST_PAUSE } else { pause }
             }
             Err(e) => {
                 let refused = e.kind() == ErrorKind::ConnectionRefused;
@@ -265,11 +266,11 @@ async fn unsent(m: Option<Result<Message, tokio_tungstenite::tungstenite::Error>
     }
 }
 
-/// Messages both ways. True: the connection to the peer ended. False: the page did.
-async fn connected(link: &Arc<Link>, turn: &Turn, network: &mut tokio::sync::watch::Receiver<u64>, out: &mut Out, rx: &mut In) -> bool {
+/// Messages both ways, until the page leaves (`None`) or the connection to the peer ends, with its close code.
+async fn connected(link: &Arc<Link>, turn: &Turn, network: &mut tokio::sync::watch::Receiver<u64>, out: &mut Out, rx: &mut In) -> Option<u32> {
     let mut shown = path(link);
     turn.path(Some(shown));
-    if !out.say(state("connected", Some(shown))).await { return false }
+    if !out.say(state("connected", Some(shown))).await { return None }
     let mut look = tokio::time::interval(Duration::from_secs(2));
     let mut doubt: Option<(Instant, u64)> = None;
     // one message at a time from the page: a full connection makes the page wait, while messages to it still flow
@@ -278,41 +279,41 @@ async fn connected(link: &Arc<Link>, turn: &Turn, network: &mut tokio::sync::wat
         tokio::select! {
             m = link.recv_async() => {
                 match &m { Ok(Data::Text(d)) => turn.count(d.len(), 0), Ok(Data::Binary(b)) => turn.count(b.len(), 0), Err(_) => {} }
-                let ok = match m { Ok(Data::Text(d)) => out.say(json!({ "t": "data", "d": d })).await, Ok(Data::Binary(b)) => out.frame(Message::binary(b)).await, Err(_) => return true };
-                if !ok { return false }
+                let ok = match m { Ok(Data::Text(d)) => out.say(json!({ "t": "data", "d": d })).await, Ok(Data::Binary(b)) => out.frame(Message::binary(b)).await, Err(e) => return Some(e.code) };
+                if !ok { return None }
             }
             r = async { going.as_mut().unwrap().3.as_mut().await }, if going.is_some() => {
                 let (id, told, size, _) = going.take().unwrap();
                 if r.is_ok() { turn.count(0, size) }
                 let answer = match r { Ok(()) => json!({ "t": "sent", "id": id }), Err(_) => json!({ "t": "lost", "id": id, "why": "no connection" }) };
-                if told && !out.say(answer).await { return false }
+                if told && !out.say(answer).await { return None }
             }
             m = rx.next(), if going.is_none() => match m {
                 Some(Ok(Message::Text(t))) => {
                     let Ok(mut v) = serde_json::from_str::<Value>(&t) else { continue };
-                    if v["t"] == "ping" { if !out.say(json!({ "t": "pong" })).await { return false } continue }
+                    if v["t"] == "ping" { if !out.say(json!({ "t": "pong" })).await { return None } continue }
                     if v["t"] != "send" { continue }
                     let (id, Value::String(d)) = (v["id"].take(), v["d"].take()) else { continue };
                     let (size, d) = (d.len(), Data::Text(d));
-                    if check(&d, MAX_MESSAGE).is_err() { if !out.say(json!({ "t": "lost", "id": id, "why": "empty or too long" })).await { return false } continue }
+                    if check(&d, MAX_MESSAGE).is_err() { if !out.say(json!({ "t": "lost", "id": id, "why": "empty or too long" })).await { return None } continue }
                     going = Some((id, true, size, Box::pin(link.send_async(d))));
                 }
                 Some(Ok(Message::Binary(b))) => {
                     let (size, d) = (b.len(), Data::Binary(b.to_vec()));
                     if check(&d, MAX_MESSAGE).is_ok() { going = Some((Value::Null, false, size, Box::pin(link.send_async(d)))) }
                 }
-                Some(Ok(Message::Close(_)) | Err(_)) | None => return false,
+                Some(Ok(Message::Close(_)) | Err(_)) | None => return None,
                 _ => {}
             },
             _ = network.changed() => doubt = Some((Instant::now(), link.received())),
             _ = async { sleep(Duration::from_millis(250)).await }, if doubt.is_some() => {
                 let (since, bytes) = doubt.unwrap();
-                if link.received() > bytes { doubt = None } else if since.elapsed() > SILENT { return true }
+                if link.received() > bytes { doubt = None } else if since.elapsed() > SILENT { return Some(code::DONE) }
             }
             _ = look.tick() => {
                 turn.count(0, 0);
                 let now = path(link);
-                if now != shown { shown = now; turn.path(Some(shown)); if !out.say(state("connected", Some(shown))).await { return false } }
+                if now != shown { shown = now; turn.path(Some(shown)); if !out.say(state("connected", Some(shown))).await { return None } }
             }
         }
     }

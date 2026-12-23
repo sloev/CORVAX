@@ -330,3 +330,19 @@ async fn too_many_pages() {
     p.is("bad").await;
 }
 
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_hears_that_its_peer_refused_after_the_hello() {
+    let (anchor, dir) = (LocalAnchor::new(), Dir::new());
+    let b = bridge(&anchor, &dir.0).await;
+    let (p, q) = silent(&anchor, 9, "t/1").await;
+    know(&b, &q);
+    let (mut page, _) = allowed(&b, SITE, &p.address(), "t/1").await;
+    let link = q.accept_async().await.unwrap();
+    page.state("connected").await;
+    page.send(1, "let me in").await;
+    assert!(link.recv_async().await.is_ok());
+    link.close(corvax::conn::code::REFUSED, "not you");
+    // and not "connecting": it tries again only after a while
+    assert_eq!(page.until("state").await["state"], "refused");
+}
