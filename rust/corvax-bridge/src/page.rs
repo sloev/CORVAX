@@ -58,7 +58,7 @@ impl Drop for Place {
 }
 
 /// The page that talks to this peer now. A newer one replaces it.
-struct Turn { bridge: Bridge, key: (String, String), end: Arc<Notify>, busy: Arc<tokio::sync::Mutex<()>> }
+struct Turn { bridge: Bridge, grant: String, key: (String, String), end: Arc<Notify>, busy: Arc<tokio::sync::Mutex<()>> }
 impl Turn {
     fn take(bridge: &Bridge, who: &Who, grant: &str) -> Turn {
         let (key, end) = ((who.address.clone(), who.ap.clone()), Arc::new(Notify::new()));
@@ -69,8 +69,9 @@ impl Turn {
             busy
         };
         bridge.touch();
-        Turn { bridge: bridge.clone(), key, end, busy }
+        Turn { bridge: bridge.clone(), grant: grant.into(), key, end, busy }
     }
+    fn count(&self, received: usize, sent: usize) { self.bridge.count(&self.grant, received, sent) }
     fn path(&self, path: Option<&'static str>) {
         if let Some(o) = self.bridge.0.open.lock().unwrap().get_mut(&self.key) { if Arc::ptr_eq(&o.end, &self.end) { o.path = path } }
         self.bridge.touch();
@@ -114,7 +115,7 @@ pub async fn serve(bridge: Bridge, s: TcpStream) {
     let mut out = Out(tx);
     let Some(_place) = Place::take(&bridge, &origin) else { return out.last(json!({ "t": "busy" })).await };
     let Ok(Some(Ok(Message::Text(hello)))) = timeout(HELLO, rx.next()).await else { return };
-    let Some((who, ask, token)) = read_hello(&hello, origin) else { return out.last(json!({ "t": "bad", "v": VERSION })).await };
+    let Some(Hello { who, ask, token, page }) = read_hello(&hello, origin) else { return out.last(json!({ "t": "bad", "v": VERSION })).await };
 
     let grant = match token {
         Some(t) => {
@@ -123,6 +124,7 @@ pub async fn serve(bridge: Bridge, s: TcpStream) {
         }
         None => match question(&bridge, &who, &ask, &mut out, &mut rx).await { Some(g) => g, None => return },
     };
+    bridge.0.grants.lock().unwrap().opens(&grant, page);
     let turn = Turn::take(&bridge, &who, &grant);
     // removed while we were getting here
     if !bridge.0.grants.lock().unwrap().has(&grant) { return out.last(json!({ "t": "removed" })).await }
@@ -138,7 +140,8 @@ pub async fn serve(bridge: Bridge, s: TcpStream) {
     out.last(json!({ "t": if kept { "replaced" } else { "removed" } })).await
 }
 
-fn read_hello(text: &str, origin: String) -> Option<(Who, String, Option<String>)> {
+struct Hello { who: Who, ask: String, token: Option<String>, page: Option<String> }
+fn read_hello(text: &str, origin: String) -> Option<Hello> {
     let h: Value = serde_json::from_str(text).ok()?;
     let s = |k: &str| h[k].as_str().map(String::from);
     if h["t"] != "hello" || h["v"].as_u64()? != VERSION { return None }
@@ -147,7 +150,9 @@ fn read_hello(text: &str, origin: String) -> Option<(Who, String, Option<String>
     let printable = |s: &str| s.bytes().all(|b| (0x21..0x7f).contains(&b));
     if !(1..=64).contains(&ap.len()) || !printable(&ap) || !(16..=64).contains(&ask.len()) || !printable(&ask) { return None }
     let token = match &h["token"] { Value::Null => None, Value::String(t) => Some(t.clone()), _ => return None };
-    Some((Who { origin, address, ap }, ask, token))
+    // only on its own origin: a page can't put a link to somewhere else in the app's list
+    let page = s("page").filter(|p| p.len() <= 1024 && printable(p) && p.strip_prefix(origin.as_str()).is_some_and(|r| r.starts_with('/')));
+    Some(Hello { who: Who { origin, address, ap }, ask, token, page })
 }
 
 /// Let the user decide. Returns the new grant, once the page has its token.
@@ -264,15 +269,17 @@ async fn connected(link: &Arc<Link>, turn: &Turn, network: &mut tokio::sync::wat
     let mut look = tokio::time::interval(Duration::from_secs(2));
     let mut doubt: Option<(Instant, u64)> = None;
     // one message at a time from the page: a full connection makes the page wait, while messages to it still flow
-    let mut going: Option<(Value, bool, Sending)> = None;
+    let mut going: Option<(Value, bool, usize, Sending)> = None;
     loop {
         tokio::select! {
             m = link.recv_async() => {
+                match &m { Ok(Data::Text(d)) => turn.count(d.len(), 0), Ok(Data::Binary(b)) => turn.count(b.len(), 0), Err(_) => {} }
                 let ok = match m { Ok(Data::Text(d)) => out.say(json!({ "t": "data", "d": d })).await, Ok(Data::Binary(b)) => out.frame(Message::binary(b)).await, Err(_) => return true };
                 if !ok { return false }
             }
-            r = async { going.as_mut().unwrap().2.as_mut().await }, if going.is_some() => {
-                let (id, told, _) = going.take().unwrap();
+            r = async { going.as_mut().unwrap().3.as_mut().await }, if going.is_some() => {
+                let (id, told, size, _) = going.take().unwrap();
+                if r.is_ok() { turn.count(0, size) }
                 let answer = match r { Ok(()) => json!({ "t": "sent", "id": id }), Err(_) => json!({ "t": "lost", "id": id, "why": "no connection" }) };
                 if told && !out.say(answer).await { return false }
             }
@@ -282,13 +289,13 @@ async fn connected(link: &Arc<Link>, turn: &Turn, network: &mut tokio::sync::wat
                     if v["t"] == "ping" { if !out.say(json!({ "t": "pong" })).await { return false } continue }
                     if v["t"] != "send" { continue }
                     let (id, Value::String(d)) = (v["id"].take(), v["d"].take()) else { continue };
-                    let d = Data::Text(d);
+                    let (size, d) = (d.len(), Data::Text(d));
                     if check(&d, MAX_MESSAGE).is_err() { if !out.say(json!({ "t": "lost", "id": id, "why": "empty or too long" })).await { return false } continue }
-                    going = Some((id, true, Box::pin(link.send_async(d))));
+                    going = Some((id, true, size, Box::pin(link.send_async(d))));
                 }
                 Some(Ok(Message::Binary(b))) => {
-                    let d = Data::Binary(b.to_vec());
-                    if check(&d, MAX_MESSAGE).is_ok() { going = Some((Value::Null, false, Box::pin(link.send_async(d)))) }
+                    let (size, d) = (b.len(), Data::Binary(b.to_vec()));
+                    if check(&d, MAX_MESSAGE).is_ok() { going = Some((Value::Null, false, size, Box::pin(link.send_async(d)))) }
                 }
                 Some(Ok(Message::Close(_)) | Err(_)) | None => return false,
                 _ => {}
@@ -299,6 +306,7 @@ async fn connected(link: &Arc<Link>, turn: &Turn, network: &mut tokio::sync::wat
                 if link.received() > bytes { doubt = None } else if since.elapsed() > SILENT { return true }
             }
             _ = look.tick() => {
+                turn.count(0, 0);
                 let now = path(link);
                 if now != shown { shown = now; turn.path(Some(shown)); if !out.say(state("connected", Some(shown))).await { return false } }
             }

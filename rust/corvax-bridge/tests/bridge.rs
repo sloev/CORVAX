@@ -86,6 +86,37 @@ async fn allowed(b: &Bridge, origin: &str, to: &str, ap: &str) -> (Page, String)
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_app_can_show_traffic_and_open_the_page() {
+    let (anchor, dir) = (LocalAnchor::new(), Dir::new());
+    let b = bridge(&anchor, &dir.0).await;
+    let (p, q) = echo(&anchor, 9, "t/1").await;
+    know(&b, &q);
+    let (page, token) = allowed(&b, SITE, &p.address(), "t/1").await;
+    let id = b.status()["grants"][0]["id"].as_str().unwrap().to_string();
+    assert_eq!(b.status()["grants"][0]["page"], Value::Null);
+    drop(page);
+    let hello = |at: &str| json!({ "t": "hello", "v": 1, "to": p.address(), "ap": "t/1", "ask": ASK, "token": token, "page": at });
+    // a link to somewhere else is left out, also one that only looks like ours
+    for (at, kept) in [("https://example.org/app/#x", true), ("https://example.org.evil.example/", false), ("https://evil.example/", false), ("javascript:alert(1)", false), ("https://example.org", false), ("https://example.org/a b", false)] {
+        let mut page = Page::open(&b, Some(SITE), None, "/bridge").await.unwrap();
+        page.say(hello(at)).await;
+        page.state("connected").await;
+        assert_eq!(b.status()["grants"][0]["page"], if kept { json!(at) } else { Value::Null }, "{at}");
+        page.send(1, "hello").await;
+        page.0.send(Message::binary(vec![0; 10])).await.unwrap();
+        while !page.next().await.expect("not closed").is_binary() {}
+        page.0.close(None).await.unwrap();
+        while b.status()["grants"][0]["open"] == true { sleep(S / 50).await }
+    }
+    let sum = |i: usize| b.traffic()["grants"][&id].as_array().unwrap().iter().map(|x| x[i].as_u64().unwrap()).sum::<u64>();
+    assert_eq!(sum(1), 6 * 15);
+    // a page that leaves at once may take the count of its last message with it
+    assert!((6 * 5..=6 * 15).contains(&sum(2)));
+    assert!(b.remove(&id));
+    assert_eq!(b.traffic()["grants"], json!({}));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_page_is_allowed_once_and_talks_to_its_peer() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;

@@ -4,7 +4,7 @@ On a computer, a small app runs a CORVAX node in the background (tray icon) and 
 apps and browser tabs use it automatically as their local node.
 
 On **Android**, the app lets a website that you allow reach one of your computers. The website asks, you say yes or no, and
-you can take it back at any time. This is an early version: messages, files and being a local node aren't in it yet.
+you can take it back at any time. A widget on the home screen shows whether the websites you have open are connected. This is an early version: messages, files and being a local node aren't in it yet.
 
 | Platform | Download | Notes |
 |---|---|---|

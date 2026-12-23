@@ -81,7 +81,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | 5 | here | Local node: apps find `127.0.0.1:4799` (native by default, browsers `local: true`), never shared; loopback allowed on https pages | ✅ |
 | 6 | here | SPEC §10–12, README, DOX, release job publishes the transport; `dist/corvax-node.min.js` (70 KB) for app hosts | ✅ (the transport's first npm version is published by hand) |
 | 7 | apps/desktop | Desktop app (Tauri v2): the core in a hidden webview, Rust host (UDP, HTTP long polls, WebSocket, kv, DNS), tray, autostart, App Nap off; ≤ 8 MB | ✅ built on Linux: **4.6 MB**; run headless, it serves the node and other CORVAX apps use it as their local node. macOS/Windows not yet built |
-| 8 | apps/android | Android app: native, on the Rust crates, with the local bridge (SPEC §17), updates from GitHub, no WebView. The radios (BLE, Wi-Fi Direct) and the local node come later | ✅ tried in an Android 15 emulator; the connection itself also on a real phone, on Wi-Fi and 4G |
+| 8 | apps/android | Android app: native, on the Rust crates, with the local bridge (SPEC §17), updates from GitHub, a widget with the status, no WebView. The radios (BLE, Wi-Fi Direct) and the local node come later | ✅ tried in an Android 15 emulator; the connection itself also on a real phone, on Wi-Fi and 4G |
 | 9 | upstream | Trystero issue with design and numbers, then a PR as the maintainer prefers | after 2 releases of the transport |
 
 ## Status

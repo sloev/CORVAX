@@ -60,6 +60,13 @@ wait $ASK || { cat "$OUT/ask.log"; exit 1; }; cat "$OUT/ask.log"
 echo "== the next time without a question"; page reach "$TO" "$KEY/token"
 start; sees page.example; shot allowed
 echo "== dark"; adb shell cmd uimode night yes; sleep 2; start; sees Ready; shot dark; adb shell cmd uimode night no
+echo "== the status on the home screen, and the chart, while a page talks"
+tap "Put the status on the home screen"; tap "Add to home screen"; sleep 2
+adb shell dumpsys appwidget | grep -q "$APP/.StatusWidget" || { echo "no widget"; exit 1; }
+page stay "$TO" "$KEY/token" > "$OUT/stay.log" 2>&1 & STAY=$!; sleep 8
+adb shell input keyevent KEYCODE_HOME; sleep 2; shot widget
+start; sees "Connected directly"; sees Received; sees Open; shot chart
+wait $STAY || { cat "$OUT/stay.log"; exit 1; }
 echo "== the network goes away and comes back"
 adb shell svc wifi disable; adb shell svc data disable; sleep 8
 adb shell svc wifi enable; adb shell svc data enable; page reach "$TO" "$KEY/token"

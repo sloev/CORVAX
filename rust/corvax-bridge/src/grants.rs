@@ -23,6 +23,9 @@ pub struct Grant {
     pub who: Who,
     /// SHA-256 of the token, in hex. The token itself is only with the page.
     token: String,
+    /// Where the website is opened, as it said itself. Always on its own origin.
+    #[serde(default)]
+    pub page: Option<String>,
     pub made: u64,
     pub used: u64,
 }
@@ -57,6 +60,11 @@ impl Grants {
         let _ = self.save();
         Some(id)
     }
+    /// Where this website wants to be opened from the app's list.
+    pub fn opens(&mut self, id: &str, page: Option<String>) {
+        let Some(g) = self.all.iter_mut().find(|g| g.id == id) else { return };
+        if g.page != page { g.page = page; let _ = self.save(); }
+    }
     fn tidy(&mut self) {
         self.allowed.retain(|a| a.since.elapsed() < FETCH_WITHIN);
         self.refused.retain(|r| r.1.elapsed() < QUIET);
@@ -70,7 +78,7 @@ impl Grants {
             let token = b64(&random::<32>());
             // the same website may have lost its old token: one grant is enough
             self.all.retain(|g| g.who != *who);
-            let g = Grant { id: hex(&random::<8>()), who: who.clone(), token: hex(&sha256(token.as_bytes())), made: now(), used: now() };
+            let g = Grant { id: hex(&random::<8>()), who: who.clone(), token: hex(&sha256(token.as_bytes())), page: None, made: now(), used: now() };
             let id = g.id.clone();
             self.all.push(g);
             let _ = self.save();
