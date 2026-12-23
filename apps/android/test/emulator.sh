@@ -98,6 +98,7 @@ for _ in $(seq 40); do [ "$(version)" = 1000 ] && break; sleep 1; done
 [ "$(version)" = 1000 ] || { echo "still version $(version)"; exit 1; }
 echo "== and it runs again by itself, with its key and what was allowed"; page reach "$TO" "$KEY/token"
 start; sees "Updated to 9.9.9"; shot updated
+if screen | grep -q "kept CORVAX from starting"; then echo "it says that the phone blocks it"; exit 1; fi
 echo "== remove a website"
 sees page.example; press Remove; sees "Remove page.example/app?"; shot remove; tap Keep; sleep 1; page reach "$TO" "$KEY/token"
 sees page.example; press Remove; tap Remove; sleep 2

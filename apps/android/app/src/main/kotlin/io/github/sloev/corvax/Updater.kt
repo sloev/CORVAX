@@ -150,3 +150,19 @@ class UpdateJob : JobService() {
         }
     }
 }
+
+/** Starts the service again when it isn't running: some phones drop the messages that [StartReceiver] waits for. */
+class KeepJob : JobService() {
+    override fun onStartJob(p: JobParameters): Boolean {
+        // Android may refuse it from the background; then the user has to open the app
+        if (Settings(this).wanted && Core.status().isEmpty()) runCatching { NodeService.start(this) }
+        return false
+    }
+    override fun onStopJob(p: JobParameters) = false
+    companion object {
+        fun plan(c: Context) {
+            val js = c.getSystemService(JobScheduler::class.java)
+            if (js.getPendingJob(2) == null) js.schedule(JobInfo.Builder(2, ComponentName(c, KeepJob::class.java)).setPeriodic(15L * 60 * 1000).setPersisted(true).build())
+        }
+    }
+}
