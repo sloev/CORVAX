@@ -70,7 +70,7 @@ tap "Put the status on the home screen"; tap "Add to home screen"; sleep 2
 adb shell dumpsys appwidget > "$OUT/widgets.txt"; sed -n '/^ *Widgets:/,/^ *Hosts:/p' "$OUT/widgets.txt" | grep -q "$APP.StatusWidget" || { echo "no widget"; exit 1; }
 page stay "$TO" "$KEY/token" > "$OUT/stay.log" 2>&1 & STAY=$!; sleep 8
 adb shell input keyevent KEYCODE_HOME; sleep 2; shot widget1; adb shell input swipe 200 900 900 900 200; sleep 2; shot widget2; adb shell input swipe 900 900 200 900 200; sleep 1; adb shell input swipe 900 900 200 900 200; sleep 2; shot widget3
-start; sees "Connected directly"; sees "↓ "; sees "Open "; shot chart
+start; sees "page.example/app, Connected. Open"; sees "↓ "; sees "Open "; shot chart
 wait $STAY || { cat "$OUT/stay.log"; exit 1; }
 echo "== the network goes away and comes back"
 adb shell svc wifi disable; adb shell svc data disable; sleep 8
