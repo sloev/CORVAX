@@ -10,7 +10,7 @@ APP=io.github.sloev.corvax KEY=$(mktemp -d) OUT=${OUT:-/tmp/out} WEB=$(mktemp -d
 mkdir -p "$OUT" "$WEB/android" "$WEB/v2"
 page() { node "$HERE/page.mjs" "$@"; }
 peer() { ./echo "$KEY" > "$OUT/echo.log" 2>&1 & PEER=$!; for _ in $(seq 60); do grep -q Ready "$OUT/echo.log" && return; sleep 1; done; cat "$OUT/echo.log"; exit 1; }
-finish() { adb logcat -d -t 1500 > "$OUT/logcat.txt" || true; shot last || true; kill "${PEER:-0}" "${SERVER:-0}" 2>/dev/null || true; }
+finish() { adb logcat -d -t 1500 > "$OUT/logcat.txt" || true; shot last || true; for p in "${PEER:-}" "${SERVER:-}" "${STAY:-}"; do [ -z "$p" ] || kill "$p" 2>/dev/null || true; done; }   # never kill 0: that is everybody
 trap finish EXIT
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml; }
@@ -65,7 +65,7 @@ start; sees page.example; shot allowed
 echo "== dark"; adb shell cmd uimode night yes; sleep 2; start; sees Ready; shot dark; adb shell cmd uimode night no
 echo "== the status on the home screen, and the chart, while a page talks"
 tap "Put the status on the home screen"; tap "Add to home screen"; sleep 2
-adb shell dumpsys appwidget | grep -q "$APP/.StatusWidget" || { echo "no widget"; exit 1; }
+adb shell dumpsys appwidget > "$OUT/widgets.txt"; sed -n '/^ *Widgets:/,/^ *Hosts:/p' "$OUT/widgets.txt" | grep -q "$APP.StatusWidget" || { echo "no widget"; exit 1; }
 page stay "$TO" "$KEY/token" > "$OUT/stay.log" 2>&1 & STAY=$!; sleep 8
 adb shell input keyevent KEYCODE_HOME; sleep 2; shot widget
 start; sees "Connected directly"; sees Received; sees Open; shot chart
