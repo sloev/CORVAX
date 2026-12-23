@@ -30,7 +30,12 @@ sees() {
 at() { local b; b=$(grep -oE "text=\"$2\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" <<< "$1" | head -1 | grep -oE '\[[0-9,]+\]\[[0-9,]+\]$' | tr -c '0-9\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 tap() { sees "$1"; at "$(screen)" "$1"; }
 # tap a button without a text, by what TalkBack says
-press() { local x; x=$(screen | sed 's/content-desc="/\n&/g' | grep "^content-desc=\"$1" | head -1); [ -n "$x" ] || { echo "no button: $1"; exit 1; }; at "$(sed 's/^content-desc="[^"]*"/text="THIS"/' <<< "$x")" THIS; }
+press() {
+  local i x; for i in $(seq 8); do
+    x=$(screen | sed 's/content-desc="/\n&/g' | grep "^content-desc=\"$1" | head -1)
+    [ -z "$x" ] || { at "$(sed 's/^content-desc="[^"]*"/text="THIS"/' <<< "$x")" THIS; return; }
+    if [ "$i" -gt 4 ]; then drag 4 7; else drag 7 5; fi; sleep 1
+  done; echo "no button: $1"; exit 1; }
 version() { adb shell dumpsys package $APP | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2; }
 start() { adb shell am start -W -n $APP/.MainActivity > /dev/null; }
 
@@ -44,6 +49,9 @@ adb shell settings put global animator_duration_scale 1
 adb forward tcp:4799 tcp:4799
 adb reverse tcp:8088 tcp:8088
 start; sees Ready; shot home
+echo "== no dot of the phone on the icon"
+adb shell dumpsys notification --noredact | grep -E "mId='(running|asks|updates)2'" > "$OUT/channels.txt"; [ -s "$OUT/channels.txt" ] || { echo "no channels"; exit 1; }
+if grep "mShowBadge=true" "$OUT/channels.txt"; then exit 1; fi
 echo "== the logo moves"
 adb exec-out screencap > a.raw; sleep 1.3; adb exec-out screencap > b.raw
 python3 - <<'P'
@@ -70,7 +78,8 @@ tap "Put the status on the home screen"; tap "Add to home screen"; sleep 2
 adb shell dumpsys appwidget > "$OUT/widgets.txt"; sed -n '/^ *Widgets:/,/^ *Hosts:/p' "$OUT/widgets.txt" | grep -q "$APP.StatusWidget" || { echo "no widget"; exit 1; }
 page stay "$TO" "$KEY/token" > "$OUT/stay.log" 2>&1 & STAY=$!; sleep 8
 adb shell input keyevent KEYCODE_HOME; sleep 2; shot widget1; adb shell input swipe 200 900 900 900 200; sleep 2; shot widget2; adb shell input swipe 900 900 200 900 200; sleep 1; adb shell input swipe 900 900 200 900 200; sleep 2; shot widget3
-start; sees Connected; sees "↓ "; sees "Open "; shot chart
+start; sees Connected; sees page.example/; shot list
+press "Show the details of page.example/app"; sees "Connected directly"; shot details; sees "Last activity"; sees Computer; shot chart; press "Hide the details of page.example/app"
 wait $STAY || { cat "$OUT/stay.log"; exit 1; }
 echo "== the network goes away and comes back"
 adb shell svc wifi disable; adb shell svc data disable; sleep 8

@@ -66,7 +66,15 @@ impl Page {
     }
     async fn get(&mut self) -> Value { serde_json::from_str(self.next().await.expect("not closed").to_text().unwrap()).unwrap() }
     /// The next message of this type.
-    async fn until(&mut self, t: &str) -> Value { loop { let v = self.get().await; if v["t"] == t { return v } } }
+    async fn until(&mut self, t: &str) -> Value {
+        let mut before = Vec::new();
+        loop {
+            let Some(m) = self.next().await else { panic!("closed before {t}, after {before:?}") };
+            let v: Value = serde_json::from_str(m.to_text().unwrap()).unwrap();
+            if v["t"] == t { return v }
+            before.push(v)
+        }
+    }
     async fn state(&mut self, s: &str) { loop { if self.until("state").await["state"] == s { return } } }
     async fn is(&mut self, t: &str) { assert_eq!(self.get().await["t"], t) }
     /// This is the answer, and then it is over.
@@ -108,12 +116,12 @@ async fn the_app_can_show_traffic_and_open_the_page() {
         page.0.close(None).await.unwrap();
         while b.status()["grants"][0]["open"] == true { sleep(S / 50).await }
     }
-    let sum = |i: usize| b.traffic()["grants"][&id].as_array().unwrap().iter().map(|x| x[i].as_u64().unwrap()).sum::<u64>();
+    let sum = |i: usize| b.traffic()["hour"]["grants"][&id].as_array().unwrap().iter().map(|x| x[i].as_u64().unwrap()).sum::<u64>();
     assert_eq!(sum(1), 6 * 15);
     // a page that leaves at once may take the count of its last message with it
     assert!((6 * 5..=6 * 15).contains(&sum(2)));
     assert!(b.remove(&id));
-    assert_eq!(b.traffic()["grants"], json!({}));
+    assert_eq!(b.traffic()["hour"]["grants"], json!({}));
 }
 
 #[tokio::test(flavor = "multi_thread")]

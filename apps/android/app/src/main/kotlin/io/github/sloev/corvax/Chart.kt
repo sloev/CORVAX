@@ -13,63 +13,92 @@ import org.json.JSONObject
 import java.util.Date
 import kotlin.math.max
 
-/** The last hour of one website: sent as a line that goes up and received as one that goes down, on one scale, with gaps where it wasn't connected. */
+/** How much one website received and sent in one of the parts of [Core.traffic]. */
+class Traffic(traffic: JSONObject, part: String, grant: String) {
+    class Point(val slot: Long, val received: Long, val sent: Long)
+    private val j = traffic.getJSONObject(part)
+    val now = j.getLong("now")
+    val slots = j.getInt("slots")
+    val seconds = j.getInt("seconds")
+    val points = j.getJSONObject("grants").optJSONArray(grant)?.let { p -> (0 until p.length()).map { i -> p.getJSONArray(i).let { Point(it.getLong(0), it.getLong(1), it.getLong(2)) } } } ?: emptyList()
+    fun sum(of: (Point) -> Long) = points.sumOf(of)
+    /** In seconds since 1970, or 0. */
+    val last get() = (points.lastOrNull { it.received + it.sent > 0 }?.slot ?: 0) * seconds
+}
+fun Context.size(n: Long): String = Formatter.formatShortFileSize(this, n)
+
+/** The lines of both charts. */
+abstract class Lines(context: Context, private val high: Int) : View(context) {
+    protected val d = resources.displayMetrics.density
+    protected val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+    protected var traffic: Traffic? = null
+    open fun set(t: Traffic) { traffic = t; invalidate() }
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (high * d).toInt())
+    protected fun x(t: Traffic, slot: Long) = 2 * d + (width - 4 * d) * (slot - t.now + t.slots - 1) / (t.slots - 1)
+}
+
+/** The last minute, for the row of a website: always as high, and always there. */
 @SuppressLint("ViewConstructor")
-class Chart(context: Context, private val grant: String, private val tell: (Chart) -> Unit) : View(context) {
-    private class Point(val slot: Long, val received: Long, val sent: Long)
-    private var points = emptyList<Point>()
-    private var now = 0L
-    private var slots = 120
-    private var seconds = 30
-    /** The slot under the finger. */
-    private var touched: Long? = null
-    private val d = resources.displayMetrics.density
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val hair = Paint().apply { color = context.getColor(R.color.line); strokeWidth = d }
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.soft); strokeWidth = d }
-
-    fun set(traffic: JSONObject) {
-        now = traffic.getLong("now"); slots = traffic.getInt("slots"); seconds = traffic.getInt("seconds")
-        val p = traffic.getJSONObject("grants").optJSONArray(grant)
-        points = if (p == null) emptyList() else (0 until p.length()).map { i -> p.getJSONArray(i).let { Point(it.getLong(0), it.getLong(1), it.getLong(2)) } }
-        contentDescription = "Traffic in the last hour. $received received, $sent sent"
-        invalidate(); tell(this)
-    }
-    private fun size(n: Long): String = Formatter.formatShortFileSize(context, n)
-    private val at get() = touched?.let { t -> points.find { it.slot == t } ?: Point(t, 0, 0) }
-    val empty get() = points.none { it.received + it.sent > 0 }
-    val received get() = size(at?.received ?: points.sumOf { it.received })
-    val sent get() = size(at?.sent ?: points.sumOf { it.sent })
-    val time get() = touched?.let { DateFormat.getTimeFormat(context).format(Date(it * seconds * 1000)) } ?: "Last hour"
-
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (56 * d).toInt())
-    private fun x(slot: Long) = 5 * d + (width - 10 * d) * (slot - now + slots - 1) / (slots - 1)
+class Live(context: Context) : Lines(context, 22) {
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     override fun onDraw(c: Canvas) {
-        val top = 5 * d; val bottom = height - 5 * d
-        val most = max(1, points.maxOfOrNull { max(it.received, it.sent) } ?: 0)
-        val middle = (top + bottom) / 2
-        c.drawLine(0f, middle, width.toFloat(), middle, hair)
-        for ((color, of, way) in listOf(Triple(R.color.sent, Point::sent, -1), Triple(R.color.received, Point::received, 1))) {
+        val t = traffic
+        val by = t?.points?.associateBy { it.slot } ?: emptyMap()
+        val most = max(1, t?.points?.maxOfOrNull { max(it.received, it.sent) } ?: 0)
+        // sent is a little lower, so that both show where they are equal
+        for ((color, of, low) in listOf(Triple(R.color.sent, Traffic.Point::sent, 0), Triple(R.color.received, Traffic.Point::received, 3))) {
             line.color = context.getColor(color)
-            dot.color = line.color
-            val path = Path(); var last = -9L
-            for ((i, p) in points.withIndex()) {
-                val y = middle + way * (bottom - top) / 2 * of(p) / most
-                if (p.slot == last + 1) path.lineTo(x(p.slot), y) else path.moveTo(x(p.slot), y)
-                // alone between two gaps: a line of one point is too small to see
-                if (p.slot != last + 1 && points.getOrNull(i + 1)?.slot != p.slot + 1) c.drawCircle(x(p.slot), y, 2 * d, dot)
-                last = p.slot
+            val bottom = height - (1.5f + low) * d
+            if (t == null) { c.drawLine(2 * d, bottom, width - 2 * d, bottom, line); continue }
+            val path = Path()
+            for (i in 0 until t.slots) {
+                val slot = t.now - t.slots + 1 + i
+                val y = bottom - (height - 6 * d) * (by[slot]?.let(of) ?: 0) / most
+                if (i == 0) path.moveTo(x(t, slot), y) else path.lineTo(x(t, slot), y)
             }
             c.drawPath(path, line)
         }
-        touched?.let { c.drawLine(x(it), top, x(it), bottom, ink) }
+    }
+}
+
+/** The last hour of what a website received, or of what it sent, on a scale of its own, with gaps where it wasn't connected. A finger on it reads one moment. */
+@SuppressLint("ViewConstructor")
+class Chart(context: Context, private val what: String, private val color: Int, private val of: (Traffic.Point) -> Long, private val tell: (time: String, size: String) -> Unit) : Lines(context, 72) {
+    private var touched: Long? = null
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hair = Paint().apply { color = context.getColor(R.color.line); strokeWidth = d }
+    private val ink = Paint().apply { color = context.getColor(R.color.soft); strokeWidth = d }
+
+    override fun set(t: Traffic) { super.set(t); contentDescription = "$what in the last hour: ${context.size(t.sum(of))}"; say() }
+    private fun say() {
+        val t = traffic ?: return
+        val at = touched
+        if (at == null) tell("Last hour", context.size(t.sum(of)))
+        else tell(DateFormat.getTimeFormat(context).format(Date(at * t.seconds * 1000)), context.size(t.points.find { it.slot == at }?.let(of) ?: 0))
+    }
+    override fun onDraw(c: Canvas) {
+        val t = traffic ?: return
+        val top = 4 * d; val bottom = height - 4 * d
+        val most = max(1, t.points.maxOfOrNull(of) ?: 0)
+        c.drawLine(0f, bottom, width.toFloat(), bottom, hair)
+        line.color = context.getColor(color); fill.color = line.color
+        val path = Path(); var last = -9L
+        for ((i, p) in t.points.withIndex()) {
+            val y = bottom - (bottom - top) * of(p) / most
+            if (p.slot == last + 1) path.lineTo(x(t, p.slot), y) else path.moveTo(x(t, p.slot), y)
+            // alone between two gaps: a line of one point is too small to see
+            if (p.slot != last + 1 && t.points.getOrNull(i + 1)?.slot != p.slot + 1) c.drawCircle(x(t, p.slot), y, 2 * d, fill)
+            last = p.slot
+        }
+        c.drawPath(path, line)
+        touched?.let { c.drawLine(x(t, it), top, x(t, it), bottom, ink) }
     }
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        val t = traffic ?: return false
         touched = if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) null
-            else (now - slots + 1 + ((e.x - 5 * d) / (width - 10 * d) * (slots - 1)).toLong()).coerceIn(now - slots + 1, now)
-        invalidate(); tell(this)
+            else (t.now - t.slots + 1 + ((e.x - 2 * d) / (width - 4 * d) * (t.slots - 1)).toLong()).coerceIn(t.now - t.slots + 1, t.now)
+        invalidate(); say()
         return true
     }
 }

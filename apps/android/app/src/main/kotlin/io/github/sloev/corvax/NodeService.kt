@@ -47,7 +47,7 @@ class NodeService : Service() {
             while (alive) { ask(); show(); seen = Core.changed(seen) }
         }
     }
-    private fun running(h: Health, what: String) = Notification.Builder(this, "running").setSmallIcon(R.drawable.small).setColor(getColor(h.color)).setContentTitle("CORVAX is running")
+    private fun running(h: Health, what: String) = Notification.Builder(this, "running2").setSmallIcon(R.drawable.small).setColor(getColor(h.color)).setContentTitle("CORVAX is running")
         .setContentText(what).setContentIntent(open(this)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build()
     private var shown: Pair<Health, String>? = null
     /** The status, in the notification and on the home screen. */
@@ -63,7 +63,7 @@ class NodeService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         val q = Core.status().takeIf { it.isNotEmpty() }?.let { JSONObject(it).optJSONObject("question") }
         if (q == null || MainActivity.visible) return nm.cancel(2)
-        nm.notify(2, Notification.Builder(this, "asks").setSmallIcon(R.drawable.small).setContentTitle("${q.getString("origin").removePrefix("https://")} wants to connect")
+        nm.notify(2, Notification.Builder(this, "asks2").setSmallIcon(R.drawable.small).setContentTitle("${q.getString("origin").removePrefix("https://")} wants to connect")
             .setContentText("Tap to allow or refuse").setContentIntent(open(this)).setAutoCancel(true).setOnlyAlertOnce(true).build())
     }
     override fun onStartCommand(i: Intent?, flags: Int, id: Int) = START_STICKY
@@ -84,10 +84,16 @@ class NodeService : Service() {
         fun start(c: Context) { wanted = true; error = ""; c.startForegroundService(Intent(c, NodeService::class.java)) }
         fun stop(c: Context) { wanted = false; c.stopService(Intent(c, NodeService::class.java)) }
         fun open(c: Context): PendingIntent = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        fun channels(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
-            NotificationChannel("running", "Running", NotificationManager.IMPORTANCE_MIN),
-            NotificationChannel("asks", "A website asks for a connection", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_DEFAULT)))
+        /** Without the phone's dot on the icon: it is often red, and looks like CORVAX's status. A channel can't change that later, so those from before 0.4.0 go. */
+        fun channels(c: Context) {
+            val m = c.getSystemService(NotificationManager::class.java)
+            m.createNotificationChannels(listOf(
+                NotificationChannel("running2", "Running", NotificationManager.IMPORTANCE_MIN),
+                NotificationChannel("asks2", "A website asks for a connection", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel("updates2", "Updates", NotificationManager.IMPORTANCE_DEFAULT)).onEach { it.setShowBadge(false) })
+            // Android refuses it while a service shows a notification in it
+            for (old in listOf("running", "asks", "updates")) runCatching { m.deleteNotificationChannel(old) }
+        }
     }
 }
 
