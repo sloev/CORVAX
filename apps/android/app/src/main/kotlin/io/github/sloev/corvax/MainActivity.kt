@@ -249,7 +249,7 @@ class MainActivity : Activity() {
     private fun short(a: String) = a.take(6) + "…" + a.takeLast(6)
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     private fun row() = LinearLayout(this)
-    private fun LinearLayout.add(v: View, top: Int = 0) = addView(v, LinearLayout.LayoutParams(if (v is Button) WRAP_CONTENT else MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(if (this@add === body) 16 else top) })
+    private fun LinearLayout.add(v: View, top: Int = 0) = addView(v, LinearLayout.LayoutParams(if (v is Button && v !is Switch) WRAP_CONTENT else MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(if (this@add === body) 16 else top) })
     private fun LinearLayout.title(t: String) = add(text(t, 19f, bold = true).apply { isAccessibilityHeading(this) })
     private fun card(edge: Int = 0) = column().apply {
         setPadding(dp(18), dp(16), dp(18), dp(18))

@@ -14,8 +14,13 @@ finish() { adb logcat -d -t 1500 > "$OUT/logcat.txt" || true; shot last || true;
 trap finish EXIT
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml; }
-# wait until the screen shows a text
-sees() { for _ in $(seq 15); do screen | grep -qF "text=\"$1" && return; sleep 1; done; echo "the screen doesn't show: $1"; screen | grep -oE 'text="[^"]+"'; exit 1; }
+# wait until the screen shows a text; look further down, and then further up, when it isn't there
+drag() { local h; h=$(adb shell wm size | tail -1 | grep -oE '[0-9]+$'); adb shell input swipe 20 $((h * $1 / 10)) 20 $((h * $2 / 10)) 600; }
+sees() {
+  local i; for i in $(seq 20); do
+    screen | grep -qF "text=\"$1" && return
+    if [ "$i" -gt 11 ]; then drag 4 7; elif [ "$i" -gt 3 ]; then drag 7 4; fi; sleep 1
+  done; echo "the screen doesn't show: $1"; screen | grep -oE 'text="[^"]+"'; exit 1; }
 tap() { sees "$1"; local b; b=$(screen | grep -oE "text=\"$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '\[[0-9,]+\]\[[0-9,]+\]$' | tr -c '0-9\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 version() { adb shell dumpsys package $APP | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2; }
 start() { adb shell am start -W -n $APP/.MainActivity > /dev/null; }
