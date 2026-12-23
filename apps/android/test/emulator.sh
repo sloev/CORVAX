@@ -49,6 +49,9 @@ adb shell settings put global animator_duration_scale 1
 adb forward tcp:4799 tcp:4799
 adb reverse tcp:8088 tcp:8088
 start; sees Ready; shot home
+echo "== no dot of the phone on the icon"
+adb shell dumpsys notification --noredact | grep -E "mId='(running|asks|updates)2'" > "$OUT/channels.txt"; [ -s "$OUT/channels.txt" ] || { echo "no channels"; exit 1; }
+if grep "mShowBadge=true" "$OUT/channels.txt"; then exit 1; fi
 echo "== the logo moves"
 adb exec-out screencap > a.raw; sleep 1.3; adb exec-out screencap > b.raw
 python3 - <<'P'
