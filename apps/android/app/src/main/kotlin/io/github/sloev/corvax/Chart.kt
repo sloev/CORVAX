@@ -24,11 +24,10 @@ class Chart(context: Context, private val grant: String, private val tell: (Char
     /** The slot under the finger. */
     private var touched: Long? = null
     private val d = resources.displayMetrics.density
-    private val s = d * resources.configuration.fontScale
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hair = Paint().apply { color = context.getColor(R.color.line); strokeWidth = d }
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.soft); textSize = 12 * s }
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.soft); strokeWidth = d }
 
     fun set(traffic: JSONObject) {
         now = traffic.getLong("now"); slots = traffic.getInt("slots"); seconds = traffic.getInt("seconds")
@@ -39,19 +38,17 @@ class Chart(context: Context, private val grant: String, private val tell: (Char
     }
     private fun size(n: Long): String = Formatter.formatShortFileSize(context, n)
     private val at get() = touched?.let { t -> points.find { it.slot == t } ?: Point(t, 0, 0) }
+    val empty get() = points.none { it.received + it.sent > 0 }
     val received get() = size(at?.received ?: points.sumOf { it.received })
     val sent get() = size(at?.sent ?: points.sumOf { it.sent })
     val time get() = touched?.let { DateFormat.getTimeFormat(context).format(Date(it * seconds * 1000)) } ?: "Last hour"
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (72 * d + 20 * s).toInt())
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (44 * d).toInt())
     private fun x(slot: Long) = 5 * d + (width - 10 * d) * (slot - now + slots - 1) / (slots - 1)
     override fun onDraw(c: Canvas) {
-        val top = 16 * s; val bottom = height - 20 * s
+        val top = 5 * d; val bottom = height - 5 * d
         val most = max(1, points.maxOfOrNull { max(it.received, it.sent) } ?: 0)
-        c.drawLine(0f, bottom, width.toFloat(), bottom, hair); c.drawLine(0f, top, width.toFloat(), top, hair)
-        c.drawText("${size(most / seconds)}/s", 0f, top - 4 * s, ink)
-        c.drawText("1 hour ago", 0f, height - 4 * s, ink)
-        c.drawText("now", width - ink.measureText("now"), height - 4 * s, ink)
+        c.drawLine(0f, bottom, width.toFloat(), bottom, hair)
         // sent is wider and below, so that both show where they are equal
         for ((color, of, wide) in listOf(Triple(R.color.sent, Point::sent, 5f), Triple(R.color.received, Point::received, 2f))) {
             line.color = context.getColor(color); line.strokeWidth = wide * d
