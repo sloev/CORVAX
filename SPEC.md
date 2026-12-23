@@ -316,6 +316,8 @@ A connection joins two addresses. Today it runs over WebRTC (§7) or over QUIC b
 
 **Long messages on WebRTC:** a peer that can join split messages puts `fr: 1` in its `offer` or `answer`. When both sides did, every message on `app` is sent as one or more binary DataChannel messages `flags 1 ‖ part`: bit 0 = last part, bit 1 = the message is binary. Parts of one message follow each other directly. Without `fr` on both sides, `app` carries raw messages as in §7, so older peers see no change. `cx` never changes.
 
+**Closing without losing messages:** the side that closes ends its `app` stream after what it had queued, and waits up to 2 s for the other side to end its own. A side that reads the end of `app` ends its own `app` stream too. Then the first side closes the connection with its code and reason. (This is about QUIC. On WebRTC, the closer waits until its queue is empty and then closes the `app` channel.)
+
 ### Connections over QUIC
 
 For native peers. Browsers can't open them and stay on WebRTC. A QUIC endpoint is an [iroh](https://www.iroh.computer) endpoint: it has an Ed25519 key of its own, whose public half is its **endpoint ID**, and both sides prove their endpoint ID in the TLS 1.3 handshake. Finding an endpoint by its ID, getting through NATs and falling back to a relay are iroh's work. An iroh relay sees only encrypted QUIC packets.
@@ -350,9 +352,9 @@ T       bencode { a: endpoint ID of A, d: endpoint ID of D, m: m1, n: n of m2 }
 **Close codes:** 0 done · 1 refused (not you, not accepting, or unknown `ap`) · 2 duplicate · 3 protocol error · 4 over a limit, try later. An unknown code counts as 0.
 
 **One connection per pair and `ap`:** a peer that has one uses it and doesn't dial. If both dial at once, the lower address's attempt wins:
-- A gets m1 from a peer that it is itself dialling. If A's address is lower (comparing `ed_pub` byte by byte), it closes the incoming connection with code 2 and goes on dialling. If not, it answers and gives up its own attempt.
+- A peer gets m1 from an address that it is itself dialling, or whose connection it dialled less than 10 s ago. If its own address is lower (comparing `ed_pub` byte by byte), it closes the incoming connection with code 2 and keeps its own. If not, it answers.
+- When a hello is complete and another connection for the same pair and `ap` is open: if each side dialled one of them, less than 10 s apart, the one that the lower address dialled stays. Otherwise the newer one stays, since the other side dials only when it has none. The one that goes is closed with code 2.
 - A dialer closed with code 2 waits for the other side's connection, for as long as its own attempt would have lasted.
-- A connection that comes in while an older one is open replaces it once its hello is complete, since the other side dials only when it has none. The older one is closed with code 2.
 
 **Which transport first:** QUIC when both sides have it, for 10 s. Then WebRTC, direct and then through a third peer, as in §7. A dial that is refused with code 1 isn't tried again on another transport.
 
