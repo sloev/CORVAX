@@ -33,7 +33,11 @@ pub struct Link {
     inbox: AsyncMutex<mpsc::UnboundedReceiver<Queued>>,
     state: Arc<State>,
     rt: Handle,
+    _own: Option<Arc<Own>>,
 }
+/// The runtime that `Quic::bind` made. It runs while the `Quic` or one of its connections is there.
+pub(crate) struct Own(pub Option<tokio::runtime::Runtime>);
+impl Drop for Own { fn drop(&mut self) { if let Some(rt) = self.0.take() { rt.shutdown_background() } } }
 /// `stop`: no more messages from us. `asked`: how our app wants it to end. `ended`: how it did.
 struct State { stop: watch::Sender<bool>, asked: Mutex<Option<Closed>>, ended: watch::Sender<Option<Closed>>, used: Mutex<Instant> }
 impl State {
@@ -55,12 +59,13 @@ pub(crate) fn why(e: &ConnectionError) -> Closed {
 pub(crate) fn close(conn: &iroh::endpoint::Connection, c: &Closed) { conn.close(VarInt::from_u32(c.code), c.reason.as_bytes()) }
 
 impl Link {
-    pub(crate) fn start(peer: Peer, address: String, ap: Option<String>, ours: bool, conn: iroh::endpoint::Connection, s: Streams, limits: Limits, rt: Handle) -> Arc<Link> {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn start(peer: Peer, address: String, ap: Option<String>, ours: bool, conn: iroh::endpoint::Connection, s: Streams, limits: Limits, rt: Handle, own: Option<Arc<Own>>) -> Arc<Link> {
         let (out, out_rx) = mpsc::unbounded_channel();
         let (in_tx, inbox) = mpsc::unbounded_channel();
         let state = Arc::new(State { stop: watch::Sender::new(false), asked: Mutex::default(), ended: watch::Sender::new(None), used: Mutex::new(Instant::now()) });
         rt.spawn(run(peer, conn.clone(), s, state.clone(), out_rx, in_tx, limits));
-        Arc::new(Link { address, ap, ours, since: Instant::now(), conn, out, room: Arc::new(Semaphore::new(limits.waiting)), inbox: AsyncMutex::new(inbox), state, rt })
+        Arc::new(Link { address, ap, ours, since: Instant::now(), conn, out, room: Arc::new(Semaphore::new(limits.waiting)), inbox: AsyncMutex::new(inbox), state, rt, _own: own })
     }
     /// Neither side has closed it, as far as we know.
     pub fn is_open(&self) -> bool { !*self.state.stop.borrow() && self.conn.close_reason().is_none() }
@@ -140,8 +145,17 @@ async fn control(peer: Peer, mut tx: SendStream, mut rx: RecvStream) -> FrameErr
     }
 }
 
+/// If the runtime goes away under us, whoever waits for the end still hears of it.
+struct Ends(Arc<State>);
+impl Drop for Ends {
+    fn drop(&mut self) {
+        self.0.stop.send_replace(true);
+        self.0.ended.send_if_modified(|e| { let new = e.is_none(); if new { *e = Some(Closed::new(code::DONE, "shut down")) } new });
+    }
+}
 /// From open to closed.
 async fn run(peer: Peer, conn: iroh::endpoint::Connection, s: Streams, state: Arc<State>, out: mpsc::UnboundedReceiver<Queued>, inbox: mpsc::UnboundedSender<Queued>, limits: Limits) {
+    let _ends = Ends(state.clone());
     let mut writer = tokio::spawn(write(s.app.0, out, state.stop.subscribe()));
     let mut reader = tokio::spawn(read(s.app.1, inbox, Arc::new(Semaphore::new(limits.waiting)), state.clone()));
     let mut control = tokio::spawn(control(peer, s.cx.0, s.cx.1));

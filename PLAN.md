@@ -25,8 +25,8 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 
 **Never in scope:**
 - anything on top of a DataChannel, except files (SPEC §15): the one bulk transfer everyone otherwise writes badly themselves
-- rooms, history, group encryption; durable messaging beyond kept messages (≤ 7 days, ≤ 4 KB, best effort)
-- gossip beyond bounded broadcast, routing beyond 4 hops or with idle announcements, reputation, incentives, telemetry, central services
+- history, group encryption, rooms (except plain signed messages to a topic between native peers, SPEC §16); durable messaging beyond kept messages (≤ 7 days, ≤ 4 KB, best effort)
+- gossip of our own beyond bounded broadcast, routing beyond 4 hops or with idle announcements, reputation, incentives, telemetry, central services
 - our own WebRTC or QUIC stack, raw QUIC in browsers, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay`
 - BEP 5 as a topic index; a second full implementation (the Rust port in `rust/` is a conformance-tested subset for devices that can't run JS)
 
@@ -62,6 +62,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | Files: the receiver pulls 1 MiB blocks; the sender hashes each on the way out; sinks write in place | Memory stays flat at any size (2 GB measured: 169 MB RSS for both peers and an anchor in one process); resume, relay → direct moves and relay pacing all fall out of "ask for what's missing"; the link is ready at once (no pass over the file first) |
 | QUIC through iroh, in a crate of its own (`rust/corvax-iroh`) | Native peers get NAT traversal and relays that work today; the JS core and the small `corvax` crate stay as they are |
 | The Beacon binds a QUIC endpoint to an address, and a signed hello proves both keys on every connection | Neither a copied Beacon field nor a stolen endpoint key is enough to pose as a peer |
+| Rooms for native peers use iroh-gossip (`corvax-iroh`); the bounded broadcast of §7 stays for browsers | Goober Swarm's plaza needs 8 KB messages and many members; both exist in iroh-gossip, and signatures and limits are ours |
 | Files on a connection of their own (`ap: "cxf"`), not the app's | A page that shares files and chats keeps the two apart; plain `accept()` never sees file connections |
 | `connect()` publishes the caller first | The answer travels to the caller's inboxes; an unpublished caller only ever saw "no-answer" |
 | Next for files: receivers serve blocks they hold (topic `cxf:<id>`, signed hash segments) | More receivers, more upload; the sender can leave once one full copy exists |
