@@ -69,8 +69,7 @@ const dot = p => h('span', { class: `dot ${p}`, title: LABEL[p] })
 
 // ---- layout -----------------------------------------------------------------------------------
 document.head.append(h('style', {}, `
-:root{--kw:#7a3bb0;--str:#2f7a3d;--num:#b0560f;--fg:#17181c;--bg:#fcfbf8;--mute:#6b6e78;--line:#e7e4dc;--soft:#f3f1ea;--accent:#2f4b9a;--on:#fff;--ok:#2e9d5b;--warn:#c9922b;--bad:#c4473a}
-@media (prefers-color-scheme:dark){:root{--kw:#c9a6ff;--str:#94d6a4;--num:#f2b878;--fg:#ecebe7;--bg:#121317;--mute:#9a9ca6;--line:#2a2c33;--soft:#1b1d22;--accent:#8ea8ff;--on:#0e1220}}
+:root{color-scheme:only light;--kw:#7a3bb0;--str:#2f7a3d;--num:#b0560f;--fg:#17181c;--bg:#fcfbf8;--mute:#6b6e78;--line:#e7e4dc;--soft:#f3f1ea;--accent:#2f4b9a;--on:#fff;--ok:#2e9d5b;--warn:#c9922b;--bad:#c4473a}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0 auto;max-width:40rem;padding:1.25rem 1rem 4rem;font:16px/1.5 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 header{display:flex;align-items:center;gap:.9rem;margin-bottom:1.4rem}

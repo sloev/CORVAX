@@ -13,7 +13,7 @@ keywords = ["p2p", "quic", "iroh", "discovery"]
 categories = ["network-programming"]
 
 [dependencies]
-corvax = { path = "../corvax", version = "0.2", default-features = false }
+corvax = { path = "../corvax", version = "0.3", default-features = false }
 futures-lite = "2"
 iroh = "1.6"
 iroh-gossip = "0.103"
