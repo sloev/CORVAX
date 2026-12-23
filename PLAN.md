@@ -11,7 +11,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 2. **Anchor book:** a verified, scored list of reachable peers, shared over every channel.
 3. **Discovery by key:** signed Beacons in the DHT (pkarr-compatible).
 4. **Signalling:** signed, sealed messages via inbox anchors, or over the mesh.
-5. **Connection:** a WebRTC DataChannel, direct or through any third peer.
+5. **Connection:** the same two channels over WebRTC, direct or through any third peer, or over QUIC between native peers (SPEC §16).
 6. **Topic presence:** leased, signed provider records on storage peers.
 7. **Topic broadcast:** short, signed, best-effort frames between topic neighbours.
 8. **Trystero transport:** Trystero rooms signalled over CORVAX, peer to peer (SPEC §10).
@@ -27,7 +27,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - anything on top of a DataChannel, except files (SPEC §15): the one bulk transfer everyone otherwise writes badly themselves
 - rooms, history, group encryption; durable messaging beyond kept messages (≤ 7 days, ≤ 4 KB, best effort)
 - gossip beyond bounded broadcast, routing beyond 4 hops or with idle announcements, reputation, incentives, telemetry, central services
-- our own WebRTC stack, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay`
+- our own WebRTC or QUIC stack, raw QUIC in browsers, TURN, WebTransport, UPnP, DNS servers, ICMP; WebSocket except an anchor's `/relay`
 - BEP 5 as a topic index; a second full implementation (the Rust port in `rust/` is a conformance-tested subset for devices that can't run JS)
 
 ## Decisions
@@ -60,6 +60,8 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 | `presence()` helps the mesh by default (`help: false` opts out) | Every open page strengthens the network |
 | Inbox polls and relay hellos name the anchor (v 2) | A poll or hello can't be replayed elsewhere, an ack can't be forged |
 | Files: the receiver pulls 1 MiB blocks; the sender hashes each on the way out; sinks write in place | Memory stays flat at any size (2 GB measured: 169 MB RSS for both peers and an anchor in one process); resume, relay → direct moves and relay pacing all fall out of "ask for what's missing"; the link is ready at once (no pass over the file first) |
+| QUIC through iroh, in a crate of its own (`rust/corvax-iroh`) | Native peers get NAT traversal and relays that work today; the JS core and the small `corvax` crate stay as they are |
+| The Beacon binds a QUIC endpoint to an address, and a signed hello proves both keys on every connection | Neither a copied Beacon field nor a stolen endpoint key is enough to pose as a peer |
 | Files on a connection of their own (`ap: "cxf"`), not the app's | A page that shares files and chats keeps the two apart; plain `accept()` never sees file connections |
 | `connect()` publishes the caller first | The answer travels to the caller's inboxes; an unpublished caller only ever saw "no-answer" |
 | Next for files: receivers serve blocks they hold (topic `cxf:<id>`, signed hash segments) | More receivers, more upload; the sender can leave once one full copy exists |
