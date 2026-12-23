@@ -214,3 +214,21 @@ fn liars_and_garbage_are_turned_away() {
         }
     });
 }
+
+/// The other side hears the code, also when both were talking, and also on a busy computer.
+#[test]
+fn the_code_of_a_close_arrives() {
+    let ((_, a), (pb, b)) = pair(config(), config());
+    for i in 0..60 {
+        let (x, y) = open(&a, &b, &pb.address(), Some("test"));
+        let (closer, other) = if i % 2 == 0 { (&x, &y) } else { (&y, &x) };
+        other.send("a question".into()).unwrap();
+        assert_eq!(closer.recv(10 * S).unwrap(), "a question".into());
+        closer.send("no".into()).unwrap();
+        let code = [code::REFUSED, code::PROTOCOL, code::BUSY][i % 3];
+        closer.close(code, "why");
+        assert_eq!(other.recv(10 * S).unwrap(), "no".into());
+        let Err(RecvError::Closed(c)) = other.recv(10 * S) else { panic!("not closed") };
+        assert_eq!((c.code, c.reason.as_str()), (code, "why"), "round {i}");
+    }
+}
