@@ -12,5 +12,7 @@ class Settings(context: Context) {
     var updates get() = p.getInt("updates", AUTO); set(v) = p.edit().putInt("updates", v).apply()
     /** The last thing the updater had to say. */
     var updateNote get() = p.getString("updateNote", "") ?: ""; set(v) = p.edit().putString("updateNote", v).apply()
+    /** Whether the user was asked about notifications. */
+    var asked get() = p.getBoolean("asked", false); set(v) = p.edit().putBoolean("asked", v).apply()
     companion object { const val AUTO = 0; const val TELL = 1; const val OFF = 2 }
 }

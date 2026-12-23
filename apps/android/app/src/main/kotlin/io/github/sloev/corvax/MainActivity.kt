@@ -67,6 +67,8 @@ class MainActivity : Activity() {
             setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); i }
         })
         if (!settings.paused) NodeService.start(this)
+        // once: without it, nothing shows that a website asks while CORVAX is closed
+        if (Build.VERSION.SDK_INT >= 33 && !settings.asked && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) { settings.asked = true; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); fromPage = i.action == Intent.ACTION_VIEW }
     override fun onResume() {
@@ -169,18 +171,20 @@ class MainActivity : Activity() {
         for (i in 0 until g.length()) {
             val o = g.getJSONObject(i)
             if (i > 0) add(line(), 12)
+            // a line of its own: the whole name is what the user decides by
+            add(text(site(o.getString("origin")), 17f, bold = true), 12)
             add(row().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(column().apply {
-                    add(text(site(o.getString("origin")), 17f, bold = true))
-                    add(text("${short(o.getString("address"))} · " + if (o.getBoolean("open")) "in use now" else "used " + ago(o.getLong("used")), 13f, R.color.soft))
+                    add(text(if (o.getBoolean("open")) "In use now" else "Used " + ago(o.getLong("used")), 14f, R.color.soft))
+                    add(text(short(o.getString("address")), 14f, R.color.soft, mono = true))
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 addView(button("Remove") { remove(o) }.apply { contentDescription = "Remove ${site(o.getString("origin"))}" })
-            }, 12)
+            }, 2)
         }
     }
     private fun ago(t: Long): CharSequence = if (System.currentTimeMillis() / 1000 - t < 60) "just now" else DateUtils.getRelativeTimeSpanString(t * 1000)
-    private fun remove(o: JSONObject) { AlertDialog.Builder(this).setTitle("Remove ${site(o.getString("origin"))}?").setMessage("It is disconnected, and has to ask you again next time.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> Core.remove(o.getString("id")) }.show() }
+    private fun remove(o: JSONObject) { AlertDialog.Builder(this).setTitle("Remove ${site(o.getString("origin"))}?").setMessage("It is disconnected, and has to ask you again next time.").setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> Core.remove(o.getString("id")) }.open() }
 
     private fun address(a: String) = card().apply {
         title("This phone")
@@ -199,7 +203,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("This phone's address").setView(ImageView(this).apply {
             setImageDrawable(BitmapDrawable(resources, b).apply { isFilterBitmap = false; setAntiAlias(false) }); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
             minimumHeight = dp(260); setPadding(dp(20), dp(12), dp(20), 0); contentDescription = "QR code with this phone's address"
-        }).setPositiveButton("Close", null).show()
+        }).setPositiveButton("Close", null).open()
     }
 
     private fun choices() = card().apply {
@@ -210,7 +214,7 @@ class MainActivity : Activity() {
         }, 4)
         val names = arrayOf("Install by itself, on Wi-Fi", "Only tell me", "Off")
         add(setting("Updates", names[settings.updates]) {
-            AlertDialog.Builder(this@MainActivity).setTitle("Updates").setSingleChoiceItems(names, settings.updates) { d, i -> settings.updates = i; UpdateJob.plan(this@MainActivity); d.dismiss() }.setNegativeButton("Cancel", null).show()
+            AlertDialog.Builder(this@MainActivity).setTitle("Updates").setSingleChoiceItems(names, settings.updates) { d, i -> settings.updates = i; UpdateJob.plan(this@MainActivity); d.dismiss() }.setNegativeButton("Cancel", null).open()
         })
         if (settings.updates == Settings.AUTO && !packageManager.canRequestPackageInstalls()) {
             add(text("Android has to let CORVAX install its own updates, once.", 15f, R.color.soft))
@@ -245,6 +249,7 @@ class MainActivity : Activity() {
     }
 
     // ---- the parts ----
+    private fun AlertDialog.Builder.open() = show().let { d -> for (b in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE)) d.getButton(b)?.setTextColor(getColor(R.color.accent)) }
     private fun site(origin: String) = origin.removePrefix("https://")
     private fun short(a: String) = a.take(6) + "…" + a.takeLast(6)
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
