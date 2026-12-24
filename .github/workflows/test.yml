@@ -31,12 +31,15 @@ jobs:
       - run: npm ci && npm run build
       - name: Playwright version
         id: pw
-        run: npm i --no-save playwright && echo "v=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        env: { BROWSERS: "${{ inputs.browsers || 'chromium' }}" }
+        run: |
+          npm i --no-save playwright
+          echo "v=$(npx playwright --version | awk '{print $2}')-${BROWSERS//,/-}" >> "$GITHUB_OUTPUT"      # a cache key can't hold commas
       - uses: actions/cache@v4                    # the browser download is the slowest step: cache it per Playwright version
         id: browsers
         with:
           path: ~/.cache/ms-playwright
-          key: pw-${{ runner.os }}-${{ steps.pw.outputs.v }}-${{ inputs.browsers || 'chromium' }}
+          key: pw-${{ runner.os }}-${{ steps.pw.outputs.v }}
       - name: Browsers
         env: { BROWSERS: "${{ inputs.browsers || 'chromium' }}" }
         run: |
