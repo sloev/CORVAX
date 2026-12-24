@@ -50,13 +50,12 @@ class NodeService : Service() {
     private fun running(h: Health, what: String) = Notification.Builder(this, "running2").setSmallIcon(R.drawable.small).setColor(getColor(h.color)).setContentTitle("CORVAX is running")
         .setContentText(what).setContentIntent(open(this)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build()
     private var shown: Pair<Health, String>? = null
-    /** The status, in the notification and on the home screen. */
+    /** The status, in the notification. */
     private fun show() {
         val h = Health.of(Core.status())
         if (h == shown || !alive) return
         shown = h
         getSystemService(NotificationManager::class.java).notify(1, running(h.first, h.second))
-        StatusWidget.update(this)
     }
     /** Show the question that is waiting, or take the notification away. */
     private fun ask() {
@@ -73,7 +72,7 @@ class NodeService : Service() {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networks) }
         getSystemService(NotificationManager::class.java).cancel(2)
         // not on the main thread: it may take a second
-        thread { synchronized(NodeService) { if (!wanted) Core.stop() }; StatusWidget.update(applicationContext) }
+        thread { synchronized(NodeService) { if (!wanted) Core.stop() } }
         super.onDestroy()
     }
 
