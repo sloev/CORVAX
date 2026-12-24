@@ -2,14 +2,14 @@
 // The docs, for the one CORVAX website: every anchor's homepage (DOCS in its menu). Builds
 //   src/docs.js   the pages as HTML strings, from site/*.md, SPEC.md and PLAN.md (app.js loads it when DOCS opens;
 //                 the JS API page is filled in by app.js from its own API list)
-//   docs/         GitHub Pages: only redirects to the website (https://supernihil.party/sites/corvax/)
+//   docs/         GitHub Pages: only redirects to the website (https://corvax.supernihil.party/)
 //   node scripts/site.js          write both
 //   node scripts/site.js --check  exit 1 if either is out of date
 // No dependencies.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs'
 
 const ROOT = new URL('..', import.meta.url).pathname
-export const HOME = 'https://supernihil.party/sites/corvax'
+export const HOME = 'https://corvax.supernihil.party'
 const read = p => readFileSync(ROOT + p, 'utf8')
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const slug = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '')

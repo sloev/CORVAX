@@ -96,7 +96,7 @@ The protocol is in [SPEC.md](SPEC.md) and usage in [README.md](README.md). This 
 - [x] **Live presence counter:** the homepage counts its viewers on topic `corvax-worker-home`: per-tab key, 2-min lease, pre-signed withdrawal sent on hide/close, live via one watch poll, no Beacon, inbox or WebRTC links
 - [x] **Community anchors:** "Add an anchor" issue form → live `cx_hi` check commented on the issue → a maintainer's `accepted` label appends it to `anchors.txt`; each release bakes the lines that answer into `src/anchors.js`
 - [x] **Files** (`test/file.test.js`, Chromium in `test/browser.test.js`): several files and empty ones, a dropped connection resumed, relayed then moved to direct, a folder saved with its paths and resumed after a restart, offsets past 4 GB, a file changing while shared; 64 MB tab to tab into OPFS. 2 GB disk to disk byte-identical with flat memory. `corvax send` / `corvax get`
-- [x] **Public anchor** `https://corvax.sloev.workers.dev` (Cloudflare Worker, `worker/`): `test/worker-check.js` passes live; topic records persist in SQLite across evictions; zero-config peers bootstrap from it; its Beacons reach Mainline via the pkarr relay
+- [x] **Public anchor** `https://corvax.supernihil.party` (and `corvax.sloev.workers.dev`, for released peers) (Cloudflare Worker, `worker/`): `test/worker-check.js` passes live; topic records persist in SQLite across evictions; zero-config peers bootstrap from it; its Beacons reach Mainline via the pkarr relay
 - [ ] Firefox and WebKit (CI, run by hand), real Safari
 - [ ] Two browsers on two real networks
 - [ ] A live run on the Mainline DHT (needs outbound UDP)
