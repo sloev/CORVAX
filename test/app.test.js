@@ -33,7 +33,7 @@ test(`homepage app (${name})`, { skip: !playwright && 'playwright not installed'
   const tab = (p, label) => p.getByRole('navigation').getByRole('button', { name: label }).click()
 
   // header: animated logo; the landing page first, then DOCS (API reference), STATS (known anchors) and back
-  assert.equal(await A.page.locator('header img').getAttribute('src'), '/logo.gif')
+  assert.equal(await A.page.locator('header img').getAttribute('src'), 'logo.gif')
   const view = (p, name) => p.locator('header').getByRole('link', { name, exact: true })
   await A.page.getByRole('link', { name: 'Get started' }).waitFor()
   await view(A.page, 'DOCS').click()
