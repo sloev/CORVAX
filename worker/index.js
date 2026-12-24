@@ -19,12 +19,20 @@ import og from '../assets/logo/corvax-256.png'
 const RELAY = 'https://relay.pkarr.org', CORS = { 'access-control-allow-origin': '*' }
 // WebSocket relaying is a last resort here: few, slow sessions and a small hourly budget.
 const RELAYING = { sessions: 4, kbps: 256, hourBytes: 200e6, socketsPerIp: 2, opensPerIpMinute: 6 }
+// The website also lives in a folder of supernihil.party (wrangler.toml). It is served as if asked for at the anchor's own
+// address, so that the anchor is announced under one address only.
+const SITE = '/sites/corvax', ANCHOR = 'https://corvax.sloev.workers.dev'
 const POLLS_PER_IP = 64, BODY_MAX = 24576, BEACON_DAYS = 14
 const COST = { put: 6, cx_tpub: 2, cx_send: 1, cx_hold: 4, cx_tfind: 1, get: 1 }
 
 export default {
   async fetch (req, env) {
-    const { pathname } = new URL(req.url)
+    let { pathname, search } = new URL(req.url)
+    if (pathname === SITE) return new Response(null, { status: 301, headers: { location: `${SITE}/${search}` } })
+    if (pathname.startsWith(SITE + '/')) {
+      pathname = pathname.slice(SITE.length)
+      req = new Request(ANCHOR + pathname + search, req)
+    }
     if (req.method === 'GET' && /^\/cx\/[a-z]+\.js$/.test(pathname)) {
       const r = await env.ASSETS.fetch(new URL(pathname.slice(3), req.url))
       return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), ...CORS } })
