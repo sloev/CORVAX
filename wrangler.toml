@@ -11,6 +11,9 @@ routes = [
   { pattern = "supernihil.party/sites/corvax/*", zone_name = "supernihil.party" }
 ]
 
+[dev]                         # `wrangler dev` would otherwise answer as if at the routes above
+host = "127.0.0.1:8787"
+
 [assets]                      # the library, served at /cx/*.js
 directory = "src"
 binding = "ASSETS"
