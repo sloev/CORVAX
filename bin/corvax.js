@@ -71,7 +71,7 @@ async function files () {
     })
     log(`offering ${list.length} file${list.length === 1 ? '' : 's'}, ${mb(list.reduce((n, f) => n + f.size, 0))}. Fetch with:`)
     console.log(`corvax get ${me.address}`)
-    log(`or in a browser: ${typeof flags.link === 'string' ? flags.link : 'https://corvax.sloev.workers.dev/#files='}${me.address}\nCtrl-C stops sharing.`)
+    log(`or in a browser: ${typeof flags.link === 'string' ? flags.link : 'https://supernihil.party/sites/corvax/#files='}${me.address}\nCtrl-C stops sharing.`)
   } else {
     const address = String(args[0] || '').replace(/^.*[#=]/, '').trim()
     if (!/^[a-z0-9]{52}$/.test(address)) { log('corvax get <address|link> [dir]'); return quit(2) }
