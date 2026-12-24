@@ -1,5 +1,5 @@
 <p align="center"><img src="assets/logo/animated_logo.gif" width="160" alt="CORVAX logo"></p>
-<p align="center"><a href="https://supernihil.party/sites/corvax/">Website, docs &amp; live app</a> · <a href="https://crates.io/crates/corvax">crates.io</a> · <a href="https://www.npmjs.com/package/@sloev/corvax">npm</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></p>
+<p align="center"><a href="https://corvax.supernihil.party/">Website, docs &amp; live app</a> · <a href="https://crates.io/crates/corvax">crates.io</a> · <a href="https://www.npmjs.com/package/@sloev/corvax">npm</a> · <a href="https://buymeacoffee.com/sloev">Buy me a coffee ☕</a></p>
 
 # CORVAX
 
@@ -111,7 +111,7 @@ native peers only; [`room()` and `broadcast()`](#helpers) in JS are a different 
 and through iroh's public relays are **not tested yet**. The Rust WebRTC only reaches peers whose local addresses it can
 use, such as on the same network. The ESP32-S3 firmware doesn't build yet ([details](rust/README.md)).
 
-More: [Rust docs](https://supernihil.party/sites/corvax/#docs/rust), [`rust/`](rust/) and the [changelog](rust/CHANGELOG.md).
+More: [Rust docs](https://corvax.supernihil.party/#docs/rust), [`rust/`](rust/) and the [changelog](rust/CHANGELOG.md).
 
 ### Helpers
 

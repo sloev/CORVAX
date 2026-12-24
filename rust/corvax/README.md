@@ -45,8 +45,8 @@ Topics, for any Ed25519 key:
 use corvax::topic::{topic_id, Record, publish, find, LEASE_MS};
 let t = topic_id("my-app/lobby").unwrap();
 let rec = Record::make(t, my_pub, seq, now + LEASE_MS, |m| my_key.sign(m));
-publish(&net, "https://corvax.sloev.workers.dev", &[rec], timeout)?;
-let others = find(&net, "https://corvax.sloev.workers.dev", &[t], now, timeout)?;   // verified, live records
+publish(&net, "https://corvax.supernihil.party", &[rec], timeout)?;
+let others = find(&net, "https://corvax.supernihil.party", &[t], now, timeout)?;   // verified, live records
 ```
 
 What changed, and how to move from 0.2: [CHANGELOG](https://github.com/sloev/CORVAX/blob/main/rust/CHANGELOG.md).

@@ -43,7 +43,7 @@
     "type": "git",
     "url": "git+https://github.com/sloev/CORVAX.git"
   },
-  "homepage": "https://supernihil.party/sites/corvax/",
+  "homepage": "https://corvax.supernihil.party/",
   "keywords": [
     "p2p",
     "webrtc",

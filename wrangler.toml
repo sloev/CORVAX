@@ -3,10 +3,12 @@ name = "corvax"
 main = "worker/index.js"
 compatibility_date = "2025-09-01"
 
-# The website's address. The anchor stays at workers.dev: that address is built into released peers, and without
-# `workers_dev = true` a Worker with routes loses it. An anchor of your own: remove the routes.
+# The public anchor's address, and the folder where its website was first. It keeps answering at workers.dev too: that
+# address is built into released peers, and without `workers_dev = true` a Worker with routes loses it.
+# An anchor of your own: remove the routes.
 workers_dev = true
 routes = [
+  { pattern = "corvax.supernihil.party/*", zone_name = "supernihil.party" },
   { pattern = "supernihil.party/sites/corvax", zone_name = "supernihil.party" },
   { pattern = "supernihil.party/sites/corvax/*", zone_name = "supernihil.party" }
 ]
