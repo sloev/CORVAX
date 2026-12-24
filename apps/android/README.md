@@ -9,7 +9,7 @@ A web page on the phone talks to one computer that you allowed, and this app hol
 | `NodeService` | keeps it running, tells it about the network, and shows a website's question as a notification |
 | `MainActivity`, `Chart` | the one screen, with each website's traffic: the last minute as small live lines, the last hour as charts |
 | `Icons` | the websites' icons, from the websites themselves and from nowhere else |
-| `Health`, `StatusWidget` | the status in one color, and the icon for the home screen that shows it |
+| `Health` | the status in one color |
 | `Keys` | the phone's key, encrypted with Android's Keystore and never backed up |
 | `Updater`, `KeepJob` | updates from GitHub, once a day on Wi-Fi; while a website is open only with the screen off. Every 15 minutes, start again if the phone kept CORVAX from starting after an update or a restart |
 
