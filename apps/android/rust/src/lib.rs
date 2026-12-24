@@ -1,6 +1,6 @@
 //! What Kotlin calls (io.github.sloev.corvax.Core). Every call is safe before the start and after the stop.
 #![cfg(target_os = "android")]
-use corvax_bridge::{Bridge, Https, Options, PORT};
+use corvax_bridge::{Bridge, Https, Options, PORT, REST};
 use corvax_iroh::Network;
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::{jboolean, jlong, jstring};
@@ -42,7 +42,7 @@ pub extern "system" fn Java_io_github_sloev_corvax_Core_start(mut env: JNIEnv, _
             std::mem::forget(context);
         });
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
-        let start = async { Bridge::start(Options { seed, endpoint, dir: dir.into(), port: PORT, anchors: ANCHORS.into(), net: Arc::new(Https::new()?), network: Network::Internet }).await };
+        let start = async { Bridge::start(Options { seed, endpoint, dir: dir.into(), port: PORT, anchors: ANCHORS.into(), net: Arc::new(Https::new()?), network: Network::Internet, rest: REST }).await };
         match rt.block_on(start) {
             Ok(bridge) => {
                 let b = bridge.clone();
