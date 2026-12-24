@@ -1,5 +1,11 @@
 # Changes to the Rust crates
 
+## corvax-iroh 0.1.2
+
+- Uses about 70% less data while it runs. iroh (1.7 and before) measures the network every 23 seconds with new
+  connections to every relay. `Quic::start` and `Quic::bind` now let it know only the relay it is connected to.
+- `Relays` does the same for an iroh endpoint of your own (`Quic::on`).
+
 ## corvax-iroh 0.1.1
 
 - `Quic::network_changed`: tell it that the device moved to another network. Only Android needs it.
