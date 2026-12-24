@@ -440,7 +440,7 @@ A CORVAX app on a device lets a web page on the same device talk to one peer tha
 ```
 - `offline`: the peer didn't answer, and the app keeps trying, with pauses from 1 s up to 30 s, and at once after a change of network. `refused`: the peer said no (§16, code 1). The app tries again every 30 s.
 - Each `connected` after a `connecting` is a new connection. What was under way on the one before may be lost.
-- The connection is closed when the page leaves. Another page with a grant for the same address and `ap` takes the place of the one before, which gets `{ t: "replaced" }`. It connects again only when the user returns to it.
+- The connection is closed when the page leaves. The app also leaves the network, relay included, soon after the last page did, so that it costs no data while nobody uses it. Another page with a grant for the same address and `ap` takes the place of the one before, which gets `{ t: "replaced" }`. It connects again only when the user returns to it.
 
 | Message | Direction | |
 |---|---|---|
