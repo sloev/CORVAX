@@ -210,11 +210,12 @@ async fn talk(bridge: &Bridge, who: &Who, turn: &Turn, out: &mut Out, rx: &mut I
     let mut pause = FIRST_PAUSE;
     let mut network = bridge.0.network.subscribe();
     let mut first = true;
+    let _needs = bridge.needs();
     if !out.say(state("connecting", None)).await { return }
     loop {
         network.borrow_and_update();
         let t = Instant::now();
-        let dial = async { bridge.join().await?; bridge.0.quic.connect_async(&who.address, Some(&who.ap), DIAL).await };
+        let dial = async { bridge.join().await?; bridge.quic().await?.connect_async(&who.address, Some(&who.ap), DIAL).await };
         tokio::pin!(dial);
         // the page may talk while we dial, but nothing can be sent
         let got = loop { tokio::select! {

@@ -4,7 +4,7 @@ A web page on the phone talks to one computer that you allowed, and this app hol
 
 | Part | What |
 |---|---|
-| [`../../rust/corvax-bridge`](../../rust/corvax-bridge) | the WebSocket on 127.0.0.1:4799, the permissions, and the connection to the peer |
+| [`../../rust/corvax-bridge`](../../rust/corvax-bridge) | the WebSocket on 127.0.0.1:4799, the permissions, and the connection to the peer. A minute after the last website left, it leaves the network too, to save data |
 | `rust/` | what Kotlin calls |
 | `NodeService` | keeps it running, tells it about the network, and shows a website's question as a notification |
 | `MainActivity`, `Chart` | the one screen, with each website's traffic: the last minute as small live lines, the last hour as charts |

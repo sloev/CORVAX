@@ -23,7 +23,7 @@ impl Dir { fn new() -> Dir { let d = std::env::temp_dir().join(format!("cx-bridg
 impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
 
 async fn bridge(anchor: &LocalAnchor, dir: &Path) -> Bridge {
-    Bridge::start(Options { seed: [1; 32], endpoint: [2; 32], dir: dir.into(), port: 0, anchors: anchor.line(), net: Arc::new(anchor.clone()), network: Network::Loopback }).await.unwrap()
+    Bridge::start(Options { seed: [1; 32], endpoint: [2; 32], dir: dir.into(), port: 0, anchors: anchor.line(), net: Arc::new(anchor.clone()), network: Network::Loopback, rest: S / 2 }).await.unwrap()
 }
 /// A peer that sends back what it gets.
 async fn echo(anchor: &LocalAnchor, seed: u8, ap: &str) -> (Peer, Quic) {
@@ -40,7 +40,7 @@ async fn silent(anchor: &LocalAnchor, seed: u8, ap: &str) -> (Peer, Quic) {
     tokio::task::spawn_blocking(move || me.publish(None).unwrap()).await.unwrap();
     (p, q)
 }
-fn know(b: &Bridge, q: &Quic) { b.quic().add_route(q.endpoint_id(), &q.local_addresses()); q.add_route(b.quic().endpoint_id(), &b.quic().local_addresses()); }
+async fn know(b: &Bridge, q: &Quic) { b.add_route(q.endpoint_id(), &q.local_addresses()).await }
 
 struct Page(WebSocketStream<MaybeTlsStream<TcpStream>>);
 impl Page {
@@ -98,7 +98,7 @@ async fn the_app_can_show_traffic_and_open_the_page() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = echo(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     let (page, token) = allowed(&b, SITE, &p.address(), "t/1").await;
     let id = b.status()["grants"][0]["id"].as_str().unwrap().to_string();
     assert_eq!(b.status()["grants"][0]["page"], Value::Null);
@@ -129,7 +129,7 @@ async fn a_page_is_allowed_once_and_talks_to_its_peer() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = echo(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     let (mut page, token) = allowed(&b, SITE, &p.address(), "t/1").await;
     page.state("connected").await;
     page.send(1, "hæ").await;
@@ -157,7 +157,7 @@ async fn a_page_is_allowed_once_and_talks_to_its_peer() {
     page.state("connected").await;
     drop(page);
     let b2 = bridge(&anchor, &dir.0).await;
-    know(&b2, &q);
+    know(&b2, &q).await;
     let mut page = Page::hello(&b2, SITE, &p.address(), "t/1", ASK, Some(&token)).await;
     page.state("connected").await;
     page.send(1, "again").await;
@@ -195,7 +195,7 @@ async fn a_token_opens_only_what_was_allowed() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = echo(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     let (page, token) = allowed(&b, SITE, &p.address(), "t/1").await;
     drop(page);
     let other = Identity::new([8; 32]).address();
@@ -242,8 +242,8 @@ async fn removing_a_grant_ends_its_connection() {
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = silent(&anchor, 9, "t/1").await;
     let (p2, q2) = echo(&anchor, 8, "t/1").await;
-    know(&b, &q);
-    know(&b, &q2);
+    know(&b, &q).await;
+    know(&b, &q2).await;
     let (mut one, token) = allowed(&b, SITE, &p.address(), "t/1").await;
     let link: Arc<Link> = timeout(20 * S, q.accept_async()).await.unwrap().unwrap();
     assert_eq!(link.address(), b.address(), "the peer sees the bridge's own address");
@@ -266,7 +266,7 @@ async fn a_newer_page_takes_over() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = echo(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     let (mut old, token) = allowed(&b, SITE, &p.address(), "t/1").await;
     old.state("connected").await;
     let mut new = Page::hello(&b, SITE, &p.address(), "t/1", ASK, Some(&token)).await;
@@ -288,13 +288,13 @@ async fn it_comes_back_by_itself() {
     page.send(1, "too early").await;
     assert_eq!(page.until("lost").await["id"], 1);
     let (_p, q) = echo(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     page.state("connected").await;
     // the peer restarts, with another endpoint
     q.shutdown().await;
     page.state("connecting").await;
     let (_p, q) = echo(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     page.state("connected").await;
     page.send(2, "back").await;
     assert_eq!(page.until("data").await["d"], "back");
@@ -305,12 +305,38 @@ async fn it_comes_back_by_itself() {
     assert_eq!(page.until("data").await["d"], "still");
 }
 
+/// An idle phone must not spend its owner's mobile data.
+#[tokio::test(flavor = "multi_thread")]
+async fn it_leaves_the_network_when_no_page_needs_it() {
+    let (anchor, dir) = (LocalAnchor::new(), Dir::new());
+    let b = bridge(&anchor, &dir.0).await;
+    let (p, q) = echo(&anchor, 9, "t/1").await;
+    know(&b, &q).await;
+    assert!(!b.is_online().await);
+    let (mut page, token) = allowed(&b, SITE, &p.address(), "t/1").await;
+    page.state("connected").await;
+    sleep(S).await;                     // longer than it rests: a page that says nothing still needs it
+    assert!(b.is_online().await);
+    drop(page);
+    // a page that comes back at once keeps it, and one that comes later opens it again
+    let mut page = Page::hello(&b, SITE, &p.address(), "t/1", ASK, Some(&token)).await;
+    page.state("connected").await;
+    drop(page);
+    timeout(5 * S, async { while b.is_online().await { sleep(S / 20).await } }).await.expect("offline when nobody needs it");
+    b.network_changed("Wi-Fi").await;
+    assert!(!b.is_online().await);
+    let mut page = Page::hello(&b, SITE, &p.address(), "t/1", ASK, Some(&token)).await;
+    page.state("connected").await;
+    page.send(1, "again").await;
+    assert_eq!(page.until("data").await["d"], "again");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_peer_that_says_no() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = echo(&anchor, 9, "something-else").await;
-    know(&b, &q);
+    know(&b, &q).await;
     allowed(&b, SITE, &p.address(), "t/1").await.0.state("refused").await;
 }
 
@@ -336,7 +362,7 @@ async fn a_page_hears_that_its_peer_refused_after_the_hello() {
     let (anchor, dir) = (LocalAnchor::new(), Dir::new());
     let b = bridge(&anchor, &dir.0).await;
     let (p, q) = silent(&anchor, 9, "t/1").await;
-    know(&b, &q);
+    know(&b, &q).await;
     let (mut page, _) = allowed(&b, SITE, &p.address(), "t/1").await;
     let link = q.accept_async().await.unwrap();
     page.state("connected").await;
