@@ -1,6 +1,7 @@
 //! Opening connections: by CORVAX address, one per peer and app protocol, each with the signed hello of SPEC §16.
 use crate::hello::{advertise, endpoint_of, read_frame, write_frame, Dialer, Endpoints, First, APP, BINARY, CX, MAX_HELLO};
 use crate::link::{close, why, Limits, Link, Own, Streams};
+use crate::relays::Relays;
 use crate::room::{Room, MAX_WIRE};
 use corvax::conn::{code, Closed, Connection, Transport};
 use corvax::text::{key32, z32};
@@ -88,6 +89,7 @@ pub(crate) struct Inner {
     pub rt: Handle,
     own: OnceLock<Arc<Own>>,
     pub gossip: Gossip,
+    relays: Option<Relays>,
     ours: bool,             // we made the endpoint, so we close it
 }
 
@@ -116,12 +118,14 @@ impl Quic {
     }
     /// The same on the async runtime this is called from. Use the `…_async` calls then.
     pub async fn start(peer: &Peer, key: [u8; 32], config: Config) -> Result<Quic> {
-        let b = match config.network {
-            Network::Internet => Endpoint::builder(presets::N0),
-            Network::Loopback => Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr("127.0.0.1:0").map_err(Error::other)?,
+        let relays = (config.network == Network::Internet).then(Relays::default);
+        let b = match &relays {
+            Some(r) => Endpoint::builder(presets::N0).relay_mode(r.mode()),
+            None => Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr("127.0.0.1:0").map_err(Error::other)?,
         };
         let ep = b.secret_key(SecretKey::from_bytes(&key)).alpns(Self::alpns().map(<[u8]>::to_vec).to_vec()).bind().await.map_err(Error::other)?;
-        let q = Self::with(peer, ep, config, true);
+        if let Some(r) = &relays { r.follow(&ep) }
+        let q = Self::with(peer, ep, config, relays, true);
         let me = Arc::downgrade(&q.0);
         let ep = q.0.ep.clone();
         let handshakes = Arc::new(Semaphore::new(MAX_HELLOS));
@@ -140,15 +144,15 @@ impl Quic {
     }
     /// On an iroh endpoint that the app runs itself, for example because it speaks other protocols too. The app adds
     /// `Quic::alpns` to the endpoint and hands connections with one of those to `handle`. Call it on an async runtime.
-    pub fn on(peer: &Peer, ep: Endpoint, config: Config) -> Quic { Self::with(peer, ep, config, false) }
-    fn with(peer: &Peer, ep: Endpoint, config: Config, ours: bool) -> Quic {
+    pub fn on(peer: &Peer, ep: Endpoint, config: Config) -> Quic { Self::with(peer, ep, config, None, false) }
+    fn with(peer: &Peer, ep: Endpoint, config: Config, relays: Option<Relays>, ours: bool) -> Quic {
         let routes = MemoryLookup::new();
         if let Ok(l) = ep.address_lookup() { l.add(routes.clone()) }
         if config.listen.is_some() { peer.set_transport_field("q", Some(advertise(ep.secret_key(), &peer.0.id.ed_pub))) }
         let gossip = Gossip::builder().alpn(ROOMS).max_message_size(MAX_WIRE).spawn(ep.clone());
         let (tx, rx) = mpsc::channel(config.max_connections.max(1));
         Quic(Arc::new(Inner { peer: peer.clone(), ep, routes, config, slots: Mutex::default(), change: Notify::new(), incoming: (tx, AsyncMutex::new(rx)),
-            hellos: Semaphore::new(MAX_HELLOS), rt: Handle::current(), own: OnceLock::new(), gossip, ours }))
+            hellos: Semaphore::new(MAX_HELLOS), rt: Handle::current(), own: OnceLock::new(), gossip, relays, ours }))
     }
     pub fn alpns() -> [&'static [u8]; 2] { [ALPN, ROOMS] }
 
@@ -161,7 +165,10 @@ impl Quic {
         if let Ok(id) = EndpointId::from_bytes(&endpoint_id) { self.0.routes.add_endpoint_info(at.iter().fold(EndpointAddr::new(id), |a, s| a.with_ip_addr(*s))) }
     }
     /// The device moved to another network. Only needed on Android, where the system tells the app and nobody else.
-    pub async fn network_changed(&self) { self.0.ep.network_change().await }
+    pub async fn network_changed(&self) {
+        if let Some(r) = &self.0.relays { r.look_again() }
+        self.0.ep.network_change().await
+    }
     /// Close every connection and the endpoint. It takes up to 3 s, to deliver what was sent.
     pub async fn shutdown(&self) {
         self.0.peer.set_transport_field("q", None);
