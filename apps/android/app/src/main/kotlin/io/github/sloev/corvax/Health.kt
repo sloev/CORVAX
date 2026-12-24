@@ -2,7 +2,7 @@ package io.github.sloev.corvax
 
 import org.json.JSONObject
 
-/** How the websites are doing, in one color: on the home screen, in the notification and at the top of the app. */
+/** How the websites are doing, in one color: in the notification and at the top of the app. */
 enum class Health(val color: Int, val icon: Int) {
     ALL(R.color.good, R.drawable.dot_all), SOME(R.color.some, R.drawable.dot_some), NONE(R.color.bad, R.drawable.dot_none),
     /** Paused, or no website is open. That is nothing to worry about, so it isn't red. */

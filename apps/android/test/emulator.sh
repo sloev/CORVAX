@@ -73,11 +73,8 @@ wait $ASK || { cat "$OUT/ask.log"; exit 1; }; cat "$OUT/ask.log"
 echo "== the next time without a question"; page reach "$TO" "$KEY/token"
 start; sees "page.example/"; shot allowed
 echo "== dark"; adb shell cmd uimode night yes; sleep 2; start; sees Ready; shot dark; adb shell cmd uimode night no
-echo "== the status on the home screen, and the chart, while a page talks"
-tap "Put the status on the home screen"; tap "Add to home screen"; sleep 2
-adb shell dumpsys appwidget > "$OUT/widgets.txt"; sed -n '/^ *Widgets:/,/^ *Hosts:/p' "$OUT/widgets.txt" | grep -q "$APP.StatusWidget" || { echo "no widget"; exit 1; }
+echo "== the list and the chart, while a page talks"
 page stay "$TO" "$KEY/token" > "$OUT/stay.log" 2>&1 & STAY=$!; sleep 8
-adb shell input keyevent KEYCODE_HOME; sleep 2; shot widget1; adb shell input swipe 200 900 900 900 200; sleep 2; shot widget2; adb shell input swipe 900 900 200 900 200; sleep 1; adb shell input swipe 900 900 200 900 200; sleep 2; shot widget3
 start; sees Connected; sees page.example/; shot list
 press "Show the details of page.example/app"; sees "Connected directly"; shot details; sees "Last activity"; sees Computer; shot chart; press "Hide the details of page.example/app"
 wait $STAY || { cat "$OUT/stay.log"; exit 1; }

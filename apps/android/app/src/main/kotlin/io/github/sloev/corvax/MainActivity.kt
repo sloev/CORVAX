@@ -111,7 +111,7 @@ class MainActivity : Activity() {
 
     // ---- what is on the screen ----
     private fun tick() {
-        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, StatusWidget.missing(this), Icons.seen, System.currentTimeMillis() / 60000).joinToString("|")
+        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, Icons.seen, System.currentTimeMillis() / 60000).joinToString("|")
         if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 900) traffic(SystemClock.elapsedRealtime() - said > 3000)
         main.postDelayed(::tick, 500)
     }
@@ -296,7 +296,6 @@ class MainActivity : Activity() {
             add(text("Android has to let CORVAX install its own updates, once.", 15f, R.color.soft))
             add(button("Allow updates") { startActivity(Intent(ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }, 8)
         }
-        if (StatusWidget.missing(context)) add(setting("Put the status on the home screen", "The icon with a dot: green, yellow or red") { StatusWidget.add(this@MainActivity) })
         add(setting("Look for an update now", if (looking) "Looking…" else settings.updateNote.ifEmpty { "You have version ${BuildConfig.VERSION_NAME}" }) { look() })
         add(setting("Share the log", "It has no messages in it, but names the websites you use") { share() })
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
