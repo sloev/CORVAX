@@ -8,7 +8,7 @@
   "dependencies": { "@sloev/corvax": "^0.1.0" },
   "peerDependencies": { "@trystero-p2p/core": ">=0.27.0 <0.28.0" },
   "repository": { "type": "git", "url": "git+https://github.com/sloev/CORVAX.git", "directory": "trystero" },
-  "homepage": "https://supernihil.party/sites/corvax/",
+  "homepage": "https://corvax.supernihil.party/",
   "keywords": ["trystero", "webrtc", "p2p", "signalling", "corvax"],
   "license": "MIT",
   "publishConfig": { "access": "public" }

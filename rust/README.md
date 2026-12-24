@@ -40,8 +40,8 @@ CORVAX presence (goober-link publishes its iroh endpoint id this way to find oth
 use corvax::topic::{topic_id, Record, publish, find, LEASE_MS};
 let t = topic_id("goober-swarm/plaza/v1").unwrap();
 let rec = Record::make(t, my_pub, seq, now + LEASE_MS, |m| my_key.sign(m));
-publish(&net, "https://corvax.sloev.workers.dev", &[rec], timeout)?;
-let others = find(&net, "https://corvax.sloev.workers.dev", &[t], now, timeout)?;   // verified, live records
+publish(&net, "https://corvax.supernihil.party", &[rec], timeout)?;
+let others = find(&net, "https://corvax.supernihil.party", &[t], now, timeout)?;   // verified, live records
 ```
 
 **Connections** look the same on every transport ([SPEC §16](../SPEC.md)): `conn::Transport` opens them by CORVAX address, and `conn::Connection` sends and receives whole messages. `rtc::WebRtc` is the WebRTC one:

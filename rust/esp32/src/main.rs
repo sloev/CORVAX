@@ -39,7 +39,7 @@ fn main() -> anyhow_free::Result {
     if store.get_raw("seed", &mut seed)?.is_none() { seed = corvax::crypto::random(); store.set_raw("seed", &seed)?; }
     let (peer, events) = Peer::new(Identity::new(seed), Arc::new(EspNet));
     *peer.0.rtc.ips.lock().unwrap() = vec![std::net::IpAddr::V4(ip)];
-    let anchors = option_env!("CORVAX_ANCHORS").unwrap_or("corvax-anchor:w3nd11t347pqgy89seiwcfxen7x8ywcf7dka6rz9f6esp9g5bkey@corvax.sloev.workers.dev:443;web=https://corvax.sloev.workers.dev");
+    let anchors = option_env!("CORVAX_ANCHORS").unwrap_or("corvax-anchor:w3nd11t347pqgy89seiwcfxen7x8ywcf7dka6rz9f6esp9g5bkey@corvax.supernihil.party:443;web=https://corvax.supernihil.party");
     log::info!("{} anchors answered", peer.join(anchors));
     peer.publish(Some("esp32"))?;
     peer.accept();

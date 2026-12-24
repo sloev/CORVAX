@@ -2,4 +2,4 @@
 // when no given or cached anchor answers.
 export default `
 `
-export const sources = ['https://corvax.sloev.workers.dev/']
+export const sources = ['https://corvax.supernihil.party/', 'https://corvax.sloev.workers.dev/']
