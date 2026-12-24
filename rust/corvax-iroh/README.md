@@ -34,7 +34,7 @@ while let Some(c) = quic.accept(Duration::from_secs(60))? { println!("{} connect
 - **Async code:** use `Quic::start` and the calls that end in `_async`. The calls
   above block, and may not run on an async runtime's own threads.
 - **An iroh endpoint of your own:** `Quic::on` uses it. Add `Quic::alpns()` to its protocols and hand those connections
-  to `Quic::handle`.
+  to `Quic::handle`. Give it `Relays` too: that saves megabytes an hour.
 - **Network:** by default iroh's public relays and address lookup, which see who connects to whom, but not what is
   said. `Network::Loopback` uses neither, for tests on one machine.
 
