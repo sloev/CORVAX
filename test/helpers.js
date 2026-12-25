@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { start } from '../src/node.js'
 
-let nextPort = 20000 + Math.floor(Math.random() * 20000)
+let nextPort = 20000 + Math.floor(Math.random() * 12000)      // below 32768: from there on Linux hands ports out to outgoing connections
 export const port = () => nextPort++
 
 // Start a node on loopback with its own temp dir. LAN discovery off unless asked.
