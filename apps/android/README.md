@@ -10,6 +10,7 @@ A web page on the phone talks to one computer that you allowed, and this app hol
 | `MainActivity`, `Chart` | the one screen, with each website's traffic: the last minute as small live lines, the last hour as charts |
 | `Icons` | the websites' icons, from the websites themselves and from nowhere else |
 | `Health` | the status in one color |
+| `Starts` | whether it starts by itself: which of Android's messages arrived, what caused each start and how long it took. Also the way to the phone's own Autostart setting, which Android can't read |
 | `Keys` | the phone's key, encrypted with Android's Keystore and never backed up |
 | `Updater`, `KeepJob` | updates from GitHub, once a day on Wi-Fi; while a website is open only with the screen off. Every 15 minutes, start again if the phone kept CORVAX from starting after an update or a restart |
 
@@ -18,7 +19,7 @@ A web page on the phone talks to one computer that you allowed, and this app hol
 ## Build and test
 
 - `./build.sh` makes an unsigned APK for phones. It needs `ANDROID_HOME` with an NDK, Rust with the Android targets, and Gradle.
-- `test/emulator.sh` runs in CI, in an Android 15 emulator: the question, reconnecting after trouble, sleep, updates that must be refused and one that must not, and removing a website.
+- `test/emulator.sh` runs in CI, in an Android 15 emulator: the question, reconnecting after trouble, sleep, updates that must be refused and one that must not, a restart of the phone, and removing a website. The makers' Autostart screens aren't tested: an emulator has none.
 - `cargo test -p corvax-bridge --manifest-path ../../rust/Cargo.toml` tests the bridge without Android.
 
 ## Release

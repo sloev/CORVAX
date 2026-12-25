@@ -24,7 +24,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
@@ -53,6 +52,7 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val settings by lazy { Settings(this) }
+    private val starts by lazy { Starts(this) }
     private lateinit var body: LinearLayout
     private lateinit var logo: ImageView
     private var shown = ""
@@ -64,7 +64,7 @@ class MainActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         fromPage = saved == null && intent.action == Intent.ACTION_VIEW
-        settings.opened()
+        settings.updated(); opened = true
         UpdateJob.plan(this); KeepJob.plan(this)
         body = column()
         val page = column().apply { setPadding(dp(20), dp(20), dp(20), dp(32)); addView(header()); addView(body) }
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
             // Android 15 and later draw apps behind the system bars
             setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); i }
         })
-        if (!settings.paused) NodeService.start(this)
+        if (!settings.paused) NodeService.start(this, Why.HAND)
         // once: without it, nothing shows that a website asks while CORVAX is closed
         if (Build.VERSION.SDK_INT >= 33 && !settings.asked && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) { settings.asked = true; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }
     }
@@ -84,7 +84,7 @@ class MainActivity : Activity() {
         (logo.drawable as? AnimatedImageDrawable)?.start()
         getSystemService(android.app.NotificationManager::class.java).cancel(2)
         // it may have been stopped, or failed because the port was taken
-        if (!settings.paused && Core.status().isEmpty() && NodeService.error.isNotEmpty()) NodeService.start(this)
+        if (!settings.paused && Core.status().isEmpty() && NodeService.error.isNotEmpty()) NodeService.start(this, Why.HAND)
         shown = ""; tick()
     }
     override fun onPause() {
@@ -111,7 +111,7 @@ class MainActivity : Activity() {
 
     // ---- what is on the screen ----
     private fun tick() {
-        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), settings.blocked, Icons.seen, System.currentTimeMillis() / 60000).joinToString("|")
+        val now = listOf(Core.status(), NodeService.error, settings.paused, settings.atBoot, settings.updates, settings.updateNote, looking, sleeps(), Background.forbidden(this), starts.warn(settings.atBoot), starts.afterRestart(), starts.afterUpdate(), Icons.seen, System.currentTimeMillis() / 60000).joinToString("|")
         if (now != shown) { shown = now; draw() } else if (SystemClock.elapsedRealtime() - drawn > 900) traffic(SystemClock.elapsedRealtime() - said > 3000)
         main.postDelayed(::tick, 500)
     }
@@ -145,17 +145,17 @@ class MainActivity : Activity() {
             add(text("Android may stop CORVAX while the phone sleeps.", 15f, R.color.soft), 12)
             add(button("Let it run in the background") { @SuppressLint("BatteryLife") val i = Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")); startActivity(i) }, 8)
         }
-        if (settings.blocked && !settings.paused) {
-            add(text("Your phone kept CORVAX from starting by itself after an update or a restart. Look for Autostart in the phone's settings, and allow it for CORVAX.", 15f, R.color.soft), 12)
+        if (starts.warn(settings.atBoot) && !settings.paused) {
+            add(text("Your phone kept CORVAX from starting by itself after ${if (starts.afterUpdate() == Works.NO) "an update" else "a restart"}. ${Autostart.hint}", 15f, R.color.soft), 12)
             add(row().apply {
-                addView(button("Open its settings") { startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
-                addView(button("Done") { settings.blocked = false })
+                addView(button("Open the setting") { Autostart.open(this@MainActivity) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
+                addView(button("Done") { starts.seen() })
             }, 8)
         }
     }
-    private fun pause(on: Boolean) { settings.paused = on; if (on) NodeService.stop(this) else NodeService.start(this) }
+    private fun pause(on: Boolean) { settings.paused = on; if (on) NodeService.stop(this) else NodeService.start(this, Why.HAND) }
     private fun old() = try { packageManager.getPackageInfo(OLD, 0); true } catch (_: PackageManager.NameNotFoundException) { false }
-    private fun sleeps() = !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+    private fun sleeps() = !Background.free(this)
 
     private fun question(q: JSONObject) = card(R.color.accent).apply {
         add(text("${site(q.getString("origin"))} wants to connect", 22f, bold = true).apply { isAccessibilityHeading(this); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE })
@@ -288,6 +288,11 @@ class MainActivity : Activity() {
             text = "Start with the phone"; textSize = 17f; setTextColor(getColor(R.color.ink)); minHeight = dp(48); isChecked = settings.atBoot
             setOnCheckedChangeListener { _, on -> settings.atBoot = on }
         }, 4)
+        add(setting("Startup check", when {
+            Background.forbidden(this@MainActivity) || starts.afterUpdate() == Works.NO || settings.atBoot && starts.afterRestart() == Works.NO -> "Needs attention"
+            starts.afterRestart() == Works.YES -> "CORVAX starts with the phone"
+            else -> "Restart the phone once to find out"
+        }) { startup() })
         val names = arrayOf("Install by itself, on Wi-Fi", "Only tell me", "Off")
         add(setting("Updates", names[settings.updates]) {
             AlertDialog.Builder(this@MainActivity).setTitle("Updates").setSingleChoiceItems(names, settings.updates) { d, i -> settings.updates = i; UpdateJob.plan(this@MainActivity); d.dismiss() }.setNegativeButton("Cancel", null).open()
@@ -301,6 +306,30 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             add(setting("Allow notifications", "To see it when a website asks while CORVAX is closed") { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) })
         add(text("CORVAX ${BuildConfig.VERSION_NAME}, an early version", 13f, R.color.soft), 12)
+    }
+    /** What is known about starting by itself, and what isn't. */
+    private fun startup() {
+        val page = column().apply { setPadding(dp(24), dp(12), dp(24), dp(8)) }
+        fun check(what: String, color: Int, says: String) = page.add(row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(dot(color, 10)); addView(column().apply { add(text(what, 16f)); add(text(says, 14f, R.color.soft)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        }, 10)
+        fun check(what: String, w: Works, yes: String, no: String, new: String) = when (w) { Works.YES -> check(what, R.color.good, yes); Works.NO -> check(what, R.color.bad, no); Works.NEW -> check(what, R.color.soft, new) }
+        if (settings.atBoot) check("After the phone restarts", starts.afterRestart(), "Works: Android told CORVAX about the last restart", "Your phone didn't let CORVAX know about the last restart", "Not known yet. Restart the phone, wait 3 minutes and look here")
+        else check("After the phone restarts", R.color.soft, "Off: you turned off “Start with the phone”")
+        check("After an update", starts.afterUpdate(), "Works: Android told CORVAX about the last update", "Your phone didn't let CORVAX know about the last update", "Not known yet. It shows after the next update")
+        when {
+            Background.forbidden(this) -> check("In the background", R.color.bad, "Not allowed. Change it in CORVAX's app settings, at Battery")
+            sleeps() -> check("In the background", R.color.some, "Android may stop CORVAX while the phone sleeps")
+            else -> check("In the background", R.color.good, "Allowed")
+        }
+        check("The phone's own Autostart setting", R.color.soft, "Android can't tell what is chosen there. ${Autostart.hint}")
+        page.add(text("Last starts", 16f, bold = true).apply { isAccessibilityHeading(this) }, 18)
+        val at = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
+        val all = starts.all()
+        if (all.isEmpty()) page.add(text("None yet", 14f, R.color.soft), 4)
+        for (s in all.take(8)) { page.add(text(at.format(Date(s.at)), 13f, R.color.soft), 10); page.add(text(Starts.words(s), 15f)) }
+        AlertDialog.Builder(this).setTitle("Startup check").setView(ScrollView(this).apply { addView(page) }).setPositiveButton("Close", null).setNeutralButton("Open Autostart") { _, _ -> Autostart.open(this) }.open()
     }
     private fun look() {
         if (looking) return
@@ -325,7 +354,7 @@ class MainActivity : Activity() {
     }
 
     // ---- the parts ----
-    private fun AlertDialog.Builder.open() = show().let { d -> for (b in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE)) d.getButton(b)?.setTextColor(getColor(R.color.accent)) }
+    private fun AlertDialog.Builder.open() = show().let { d -> for (b in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) d.getButton(b)?.setTextColor(getColor(R.color.accent)) }
     private fun site(origin: String) = origin.removePrefix("https://")
     private fun short(a: String) = a.take(6) + "…" + a.takeLast(6)
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -354,5 +383,5 @@ class MainActivity : Activity() {
         add(text(name, 17f)); add(text(now, 14f, R.color.soft)); setOnClickListener { act() }
     }
 
-    companion object { @Volatile var visible = false; private const val OLD = "dev.corvax.node" }
+    companion object { @Volatile var visible = false; /** Since this process began. */ @Volatile var opened = false; private const val OLD = "dev.corvax.node" }
 }
