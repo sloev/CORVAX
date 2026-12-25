@@ -155,7 +155,7 @@ class UpdateJob : JobService() {
 class KeepJob : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         // Android may refuse it from the background; then the user has to open the app
-        if (Settings(this).wanted && Core.status().isEmpty()) runCatching { NodeService.start(this) }
+        if (Settings(this).wanted && Core.status().isEmpty()) runCatching { NodeService.start(this, Why.CHECK) }
         return false
     }
     override fun onStopJob(p: JobParameters) = false
