@@ -7,7 +7,7 @@ const line = `corvax-anchor:${'y'.repeat(52)}@192.168.1.20:4799`
 
 for (const mode of ['broadcast', 'mdns']) {
   test(`LAN discovery via ${mode}`, async t => {
-    const port = 30000 + Math.floor(Math.random() * 20000)
+    const port = 20000 + Math.floor(Math.random() * 12000)
     const found = []
     const server = await startLan({ port, mdns: mode === 'mdns', lines: () => line, onFound: () => {} })
     const client = await startLan({ port, mdns: mode === 'mdns', lines: () => '', onFound: text => found.push(text) })
