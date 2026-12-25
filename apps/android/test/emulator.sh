@@ -15,7 +15,7 @@ trap finish EXIT
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml; }
 # wait until the screen shows a text; look further down, and then further up, when it isn't there
-drag() { local h; h=$(adb shell wm size | tail -1 | grep -oE '[0-9]+$'); adb shell input swipe 20 $((h * $1 / 10)) 20 $((h * $2 / 10)) 600; }
+drag() { local h; h=$(adb shell wm size | tail -1 | grep -oE '[0-9]+$'); adb shell input swipe ${X:-20} $((h * $1 / 10)) ${X:-20} $((h * $2 / 10)) 600; }
 sees() {
   local i; for i in $(seq 20); do
     local x; x=$(screen); grep -qF "text=\"$1" <<< "$x" && return
@@ -105,6 +105,17 @@ for _ in $(seq 40); do [ "$(version)" = 1000 ] && break; sleep 1; done
 echo "== and it runs again by itself, with its key and what was allowed"; page reach "$TO" "$KEY/token"
 start; sees "Updated to 9.9.9"; shot updated
 if screen | grep -q "kept CORVAX from starting"; then echo "it says that the phone blocks it"; exit 1; fi
+echo "== the startup check knows what started it"
+# in a dialog, a swipe has to be inside it
+tap "Startup check"; X=500 sees "Works: Android told CORVAX about the last update"; X=500 sees "Not known yet. Restart the phone"; X=500 sees "Started by itself, after an update"; shot startup; tap Close
+echo "== the phone restarts, and it runs again by itself"
+adb reboot; sleep 10; adb wait-for-device
+for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+adb forward tcp:4799 tcp:4799; adb reverse tcp:8088 tcp:8088
+for i in $(seq 60); do adb shell dumpsys activity services $APP 2>/dev/null | grep -q NodeService && break; sleep 2; done
+adb shell dumpsys activity services $APP | grep -q NodeService || { echo "it didn't start with the phone"; exit 1; }
+page reach "$TO" "$KEY/token"
+adb shell wm dismiss-keyguard; start; tap "Startup check"; X=500 sees "Works: Android told CORVAX about the last restart"; X=500 sees "Started by itself, after the phone restarted"; shot restarted; tap Close
 echo "== remove a website"
 sees page.example; press Remove; sees "Remove page.example/app?"; shot remove; tap Keep; sleep 1; page reach "$TO" "$KEY/token"
 sees page.example; press Remove; tap Remove; sleep 2
