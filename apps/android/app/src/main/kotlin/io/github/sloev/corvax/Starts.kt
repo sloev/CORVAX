@@ -31,6 +31,9 @@ class Starts(private val context: Context) {
     private val boot get() = Global.getInt(context.contentResolver, Global.BOOT_COUNT, 0)
     private val updatedAt get() = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
 
+    /** Installed after the phone started, so this start of the phone can't have started CORVAX. */
+    val newSinceRestart get() = context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime > System.currentTimeMillis() - SystemClock.elapsedRealtime()
+
     /** Called whenever a part of the app starts, with the version and the start of the phone in which it ran last, or 0. */
     fun keepTrack(version: Int, lastBoot: Int) = synchronized(LOCK) {
         val e = p.edit()
