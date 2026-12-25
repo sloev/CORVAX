@@ -22,3 +22,7 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 strip = true
+
+# with a correction that saves most of the data: rust/vendor/README.md
+[patch.crates-io]
+iroh = { path = "../../../rust/vendor/iroh" }

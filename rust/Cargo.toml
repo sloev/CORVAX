@@ -2,7 +2,7 @@
 # Conformance: corvax/tests/vectors.rs checks every primitive against the JS implementation's test vectors.
 [workspace]
 members = ["corvax", "corvax-cli", "corvax-iroh", "corvax-bridge"]
-exclude = ["esp32"]           # built on its own target (xtensa-esp32s3-espidf)
+exclude = ["esp32", "vendor"] # esp32 is built on its own target (xtensa-esp32s3-espidf)
 resolver = "2"
 
 [profile.release]
