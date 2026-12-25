@@ -114,9 +114,10 @@ class StartReceiver : BroadcastReceiver() {
         val s = Settings(c)
         val update = i.action == Intent.ACTION_MY_PACKAGE_REPLACED
         if (!update && i.action != Intent.ACTION_BOOT_COMPLETED) return
-        s.updated(); 
-        // Android 15 also sends it when the user opens an app that was stopped by force: that says nothing about a restart
-        if (update || !MainActivity.opened || SystemClock.elapsedRealtime() < 180000) Starts(c).heard(if (update) Why.UPDATE else Why.BOOT)
+        s.updated()
+        // Android 15 also sends it when the user opens an app that is new or was stopped by force: that says nothing about a restart
+        val fromRestart = !Starts(c).newSinceRestart && (!MainActivity.opened || SystemClock.elapsedRealtime() < 180000)
+        if (update || fromRestart) Starts(c).heard(if (update) Why.UPDATE else Why.BOOT)
         UpdateJob.plan(c); KeepJob.plan(c)
         if (!s.paused && (update || s.atBoot)) NodeService.start(c, if (update) Why.UPDATE else Why.BOOT)
     }
