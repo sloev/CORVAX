@@ -14,6 +14,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
@@ -35,12 +36,15 @@ class NodeService : Service() {
     override fun onCreate() {
         super.onCreate()
         channels(this)
-        Settings(this).run { updated(); ran() }
+        // Android starts it without us when it had stopped it
+        val starts = Starts(this); val why = reason ?: Why.ANDROID; reason = null
+        Settings(this).run { updated(); starts.began(why); ran() }
         val n = running(Health.IDLE, "Starting…")
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
         thread(name = "corvax") {
             synchronized(NodeService) { if (alive) error = runCatching { Core.start(applicationContext, filesDir.path, Keys.secret(this)) }.getOrElse { it.message ?: it.toString() } }
             if (!alive) return@thread
+            starts.ready(error); starts.all().firstOrNull()?.let { Core.note(Starts.words(it).replaceFirstChar(Char::lowercase)) }
             if (error.isNotEmpty()) { stopSelf(); return@thread }
             getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networks)
             var seen = 0L
@@ -50,9 +54,12 @@ class NodeService : Service() {
     private fun running(h: Health, what: String) = Notification.Builder(this, "running2").setSmallIcon(R.drawable.small).setColor(getColor(h.color)).setContentTitle("CORVAX is running")
         .setContentText(what).setContentIntent(open(this)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build()
     private var shown: Pair<Health, String>? = null
+    /** Whether a website was connected since the start. */
+    private var met = false
     /** The status, in the notification. */
     private fun show() {
         val h = Health.of(Core.status())
+        if (!met && (h.first == Health.ALL || h.first == Health.SOME)) { met = true; Starts(this).connected() }
         if (h == shown || !alive) return
         shown = h
         getSystemService(NotificationManager::class.java).notify(1, running(h.first, h.second))
@@ -65,7 +72,7 @@ class NodeService : Service() {
         nm.notify(2, Notification.Builder(this, "asks2").setSmallIcon(R.drawable.small).setContentTitle("${q.getString("origin").removePrefix("https://")} wants to connect")
             .setContentText("Tap to allow or refuse").setContentIntent(open(this)).setAutoCancel(true).setOnlyAlertOnce(true).build())
     }
-    override fun onStartCommand(i: Intent?, flags: Int, id: Int) = START_STICKY
+    override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int { reason = null; return START_STICKY }
     override fun onBind(i: Intent?): IBinder? = null
     override fun onDestroy() {
         alive = false
@@ -80,7 +87,12 @@ class NodeService : Service() {
         /** Why it couldn't start: "port", or a text. */
         @Volatile var error = ""
         @Volatile private var wanted = false
-        fun start(c: Context) { wanted = true; error = ""; c.startForegroundService(Intent(c, NodeService::class.java)) }
+        /** Why it is about to start. */
+        @Volatile private var reason: Why? = null
+        fun start(c: Context, why: Why) {
+            wanted = true; error = ""; if (reason == null) reason = why
+            try { c.startForegroundService(Intent(c, NodeService::class.java)) } catch (e: IllegalStateException) { reason = null; throw e }      // not from the background
+        }
         fun stop(c: Context) { wanted = false; c.stopService(Intent(c, NodeService::class.java)) }
         fun open(c: Context): PendingIntent = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         /** Without the phone's dot on the icon: it is often red, and looks like CORVAX's status. A channel can't change that later, so those from before 0.4.0 go. */
@@ -102,8 +114,10 @@ class StartReceiver : BroadcastReceiver() {
         val s = Settings(c)
         val update = i.action == Intent.ACTION_MY_PACKAGE_REPLACED
         if (!update && i.action != Intent.ACTION_BOOT_COMPLETED) return
-        s.updated(); s.blocked = false
+        s.updated(); 
+        // Android 15 also sends it when the user opens an app that was stopped by force: that says nothing about a restart
+        if (update || !MainActivity.opened || SystemClock.elapsedRealtime() < 180000) Starts(c).heard(if (update) Why.UPDATE else Why.BOOT)
         UpdateJob.plan(c); KeepJob.plan(c)
-        if (!s.paused && (update || s.atBoot)) NodeService.start(c)
+        if (!s.paused && (update || s.atBoot)) NodeService.start(c, if (update) Why.UPDATE else Why.BOOT)
     }
 }
