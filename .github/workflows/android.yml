@@ -3,7 +3,7 @@
 name: android
 on:
   pull_request:
-    paths: ['apps/android/**', 'rust/corvax/**', 'rust/corvax-iroh/**', 'rust/corvax-bridge/**', 'anchors.txt', '.github/workflows/android.yml']
+    paths: ['apps/android/**', 'rust/corvax/**', 'rust/corvax-iroh/**', 'rust/corvax-bridge/**', 'rust/vendor/**', 'anchors.txt', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }

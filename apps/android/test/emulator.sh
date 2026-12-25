@@ -10,7 +10,7 @@ APP=io.github.sloev.corvax KEY=$(mktemp -d) OUT=${OUT:-/tmp/out} WEB=$(mktemp -d
 mkdir -p "$OUT" "$WEB/android" "$WEB/v2"
 page() { node "$HERE/page.mjs" "$@"; }
 peer() { ./echo "$KEY" > "$OUT/echo.log" 2>&1 & PEER=$!; for _ in $(seq 60); do grep -q Ready "$OUT/echo.log" && return; sleep 1; done; cat "$OUT/echo.log"; exit 1; }
-finish() { adb logcat -d -t 1500 > "$OUT/logcat.txt" || true; shot last || true; for p in "${PEER:-}" "${SERVER:-}" "${STAY:-}"; do [ -z "$p" ] || kill "$p" 2>/dev/null || true; done; }   # never kill 0: that is everybody
+finish() { adb logcat -d -t 1500 > "$OUT/logcat.txt" || true; shot last || true; for p in "${PEER:-}" "${SERVER:-}" "${STAY:-}" "${PORT:-}"; do [ -z "$p" ] || kill "$p" 2>/dev/null || true; done; }   # never kill 0: that is everybody
 trap finish EXIT
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml; }
@@ -110,7 +110,11 @@ sees page.example; press Remove; sees "Remove page.example/app?"; shot remove; t
 sees page.example; press Remove; tap Remove; sleep 2
 if page reach "$TO" "$KEY/token"; then echo "still allowed"; exit 1; fi
 echo "== another app has the port"
-adb shell am force-stop $APP; adb shell "nohup toybox nc -s 127.0.0.1 -p 4799 -L cat > /dev/null 2>&1 &"; sleep 1; start; sees "Another app is in the way"; shot port
+adb shell am force-stop $APP
+adb shell toybox nc -s 127.0.0.1 -p 4799 -L cat > "$OUT/port.log" 2>&1 & PORT=$!     # its adb stays open: a phone may end what a closed one left behind
+for i in $(seq 20); do adb shell cat /proc/net/tcp /proc/net/tcp6 | grep -E ":12BF [0-9A-F]+:0000 0A" >> "$OUT/port.log" && kill -0 $PORT && break; sleep 0.5; done      # 12BF is 4799, 0A is listening
+kill -0 $PORT || { echo "the other app didn't get the port"; cat "$OUT/port.log"; exit 1; }
+start; sees "Another app is in the way"; shot port
 adb shell pkill -f 4799 || true; adb shell input keyevent KEYCODE_HOME; sleep 1; start; sees Ready
 echo "== CORVAX never crashed or froze"
 if adb logcat -d -b events -b crash | grep -E "am_(crash|anr).*$APP|Process: $APP"; then exit 1; fi
